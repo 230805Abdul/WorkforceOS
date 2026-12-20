@@ -27,7 +27,8 @@ from app.db import get_db
 from app.validation import SearchQuery
 from app.errors import ApiError
 from app.ids import public_id
-from app.services import like, log_activity
+from app.schemas import Page
+from app.services import PageParams, like, log_activity, paginate
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -42,9 +43,9 @@ def _ensure_grantable(auth: Auth, roles: list[Role]) -> None:
         raise ApiError(403, "You can't grant permissions you don't have yourself.", code="privilege_escalation")
 
 
-@router.get("", response_model=list[UserOut], dependencies=[Depends(require("users:read"))])
+@router.get("", response_model=list[UserOut] | Page[UserOut], dependencies=[Depends(require("users:read"))])
 def list_users(search: SearchQuery = None, status: Literal["active", "disabled"] | None = None, role: str | None = None,
-               db: DbSession = Depends(get_db)):
+               paging: PageParams = Depends(), db: DbSession = Depends(get_db)):
     stmt = user_query()
     if search and search.strip():
         stmt = stmt.where(or_(like(User.full_name, search.strip()), like(User.email, search.strip())))
@@ -52,7 +53,7 @@ def list_users(search: SearchQuery = None, status: Literal["active", "disabled"]
         stmt = stmt.where(User.status == status)
     if role:
         stmt = stmt.where(User.id.in_(select(UserRole.user_id).join(Role, Role.id == UserRole.role_id).where(Role.name == role)))
-    return [user_dict(db, u) for u in db.scalars(stmt.order_by(func.lower(User.full_name), User.id)).all()]
+    return paginate(db, stmt.order_by(func.lower(User.full_name), User.id), paging, lambda u: user_dict(db, u), scalars=True)
 
 
 @router.get("/{user_id}", response_model=UserDetail, dependencies=[Depends(require("users:read"))])

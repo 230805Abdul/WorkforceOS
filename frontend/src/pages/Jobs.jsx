@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Briefcase, Pencil, Plus, Trash2 } from "lucide-react";
 import { api } from "../services/api";
-import { useFetch } from "../hooks/useFetch";
+import { usePagedFetch } from "../hooks/usePagedFetch";
 import { useDebounce } from "../hooks/useDebounce";
 import { useMeta } from "../lib/MetaContext";
 import { useDepartments } from "../hooks/useDepartments";
@@ -30,8 +30,8 @@ export default function Jobs() {
   const search = useDebounce(f.search);
   const departments = useDepartments();
 
-  const { data, error, loading, refetch } = useFetch(
-    (s) => api.jobs.list({ search, status: f.status, department_id: f.department_id, sort, order }, s),
+  const { rows, total, page, pageSize, setPage, error, loading, refetch } = usePagedFetch(
+    (paging, s) => api.jobs.list({ search, status: f.status, department_id: f.department_id, sort, order, ...paging }, s),
     [search, f.status, f.department_id, sort, order]
   );
 
@@ -84,7 +84,7 @@ export default function Jobs() {
       <PageHeader title="Jobs" description="Create and manage the roles you are hiring for." actions={can("jobs:manage") && <Button variant="primary" icon={Plus} onClick={() => setDialog({ type: "create" })}>New job</Button>} />
       <div className="card">
         <FilterBar search={f.search} onSearch={(v) => setF({ ...f, search: v })} placeholder="Search title, ID, location…" searchLabel="Search jobs"
-          active={!!filtersActive} onClear={() => setF({ search: "", status: "", department_id: "" })} count={data?.length} noun="job">
+          active={!!filtersActive} onClear={() => setF({ search: "", status: "", department_id: "" })} count={total} noun="job">
           <select className="select" aria-label="Filter by status" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
             <option value="">All statuses</option>
             {meta.job_statuses.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
@@ -92,7 +92,7 @@ export default function Jobs() {
           <DepartmentSelect departments={departments} aria-label="Filter by department" placeholder="All departments"
             value={f.department_id} onChange={(e) => setF({ ...f, department_id: e.target.value })} />
         </FilterBar>
-        <DataTable caption="Jobs" columns={columns} rows={data} loading={loading} error={error} onRetry={refetch} sort={sort} order={order} onSort={onSort} empty={empty} />
+        <DataTable caption="Jobs" columns={columns} rows={rows} total={total} page={page} pageSize={pageSize} onPage={setPage} loading={loading} error={error} onRetry={refetch} sort={sort} order={order} onSort={onSort} empty={empty} />
       </div>
 
       {(dialog?.type === "create" || dialog?.type === "edit") && <JobFormDialog job={dialog.job} onClose={close} onSaved={saved} />}

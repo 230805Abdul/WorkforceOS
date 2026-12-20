@@ -100,6 +100,25 @@ Tables use plain integers (`1`, `2`, …). The API shows them with a prefix so y
 `DEP-4001`, `JOB-1001`, `CAN-2001`, `APP-3001`, `EMP-5001` (prefix + offset + id). The conversion lives in `app/ids.py`.
 Employee *codes* (`E-0001`) are a separate, human-chosen business identifier.
 
+## Lists and pagination
+
+Searching, filtering and sorting run in SQL, so a list never loads more rows than it returns. The list endpoints
+behind the tables (`/api/employees`, `/api/candidates`, `/api/jobs`, `/api/departments`, `/api/users`) are also
+paged by the database:
+
+```
+GET /api/employees?employment_status=active&sort=name&page=2&page_size=10
+→ { "items": [ …10 employees… ], "total": 37, "page": 2, "page_size": 10 }
+```
+
+* `page` starts at 1; `page_size` is 1–100 (default 25). A page past the end returns no items but the real `total`.
+* `total` counts every row that matches the search and filters, across all pages.
+* Rows are always ordered with the primary key as a tie-break, so consecutive pages never repeat or skip a row.
+* **Without `page`** the endpoint returns the whole list as a plain array. Dropdowns and the pipeline board use
+  that form; they should move to search-as-you-type before lists grow into the thousands.
+
+The helper is `paginate()` in `app/services.py`; the frontend side is `hooks/usePagedFetch.js`.
+
 ## Sample data
 
 `python -m app.seed` inserts sample records with `is_sample = true` (shown as a "Sample" tag in the website).

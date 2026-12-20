@@ -2,6 +2,7 @@ import { useState } from "react";
 import { UserPlus, Users as UsersIcon } from "lucide-react";
 import { api } from "../../services/api";
 import { useFetch } from "../../hooks/useFetch";
+import { usePagedFetch } from "../../hooks/usePagedFetch";
 import { useDebounce } from "../../hooks/useDebounce";
 import { useAuth } from "../../auth/AuthContext";
 import PageHeader from "../../components/shared/PageHeader";
@@ -22,7 +23,8 @@ export default function Users() {
   const [dialog, setDialog] = useState(null); // "invite" | { manage: userId }
   const search = useDebounce(f.search);
   const roles = useFetch((s) => api.roles.list(s), []);
-  const { data, error, loading, refetch } = useFetch((s) => api.users.list({ search, status: f.status, role: f.role }, s), [search, f.status, f.role]);
+  const { rows, total, page, pageSize, setPage, error, loading, refetch } = usePagedFetch(
+    (paging, s) => api.users.list({ search, status: f.status, role: f.role, ...paging }, s), [search, f.status, f.role]);
   const active = f.search || f.status || f.role;
 
   const columns = [
@@ -50,7 +52,7 @@ export default function Users() {
         actions={can("users:manage") && <Button variant="primary" icon={UserPlus} onClick={() => setDialog("invite")} disabled={!roles.data}>Invite user</Button>} />
       <div className="card">
         <FilterBar search={f.search} onSearch={(v) => setF({ ...f, search: v })} placeholder="Search name or email…" searchLabel="Search users"
-          active={!!active} onClear={() => setF(NO_FILTERS)} count={data?.length} noun="user">
+          active={!!active} onClear={() => setF(NO_FILTERS)} count={total} noun="user">
           <select className="select" aria-label="Filter by status" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
             <option value="">All statuses</option><option value="active">Active</option><option value="disabled">Disabled</option>
           </select>
@@ -59,7 +61,7 @@ export default function Users() {
             {(roles.data ?? []).map((r) => <option key={r.id} value={r.name}>{r.label}</option>)}
           </select>
         </FilterBar>
-        <DataTable caption="Users" columns={columns} rows={data} loading={loading} error={error} onRetry={refetch}
+        <DataTable caption="Users" columns={columns} rows={rows} total={total} page={page} pageSize={pageSize} onPage={setPage} loading={loading} error={error} onRetry={refetch}
           empty={<EmptyState icon={UsersIcon} title={active ? "No users match your filters" : "No users"} />} />
       </div>
       {dialog === "invite" && <InviteUserDialog roles={roles.data} onClose={() => setDialog(null)} onSaved={refetch} />}

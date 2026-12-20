@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Building2, Pencil, Plus, Trash2 } from "lucide-react";
 import { api } from "../services/api";
-import { useFetch } from "../hooks/useFetch";
+import { usePagedFetch } from "../hooks/usePagedFetch";
 import { useDebounce } from "../hooks/useDebounce";
 import PageHeader from "../components/shared/PageHeader";
 import FilterBar from "../components/shared/FilterBar";
@@ -25,7 +25,8 @@ export default function Departments() {
   const [dialog, setDialog] = useState(null); // { type: 'create'|'edit'|'view'|'delete', department? }
   const search = useDebounce(query);
 
-  const { data, error, loading, refetch } = useFetch((s) => api.departments.list({ search, sort, order }, s), [search, sort, order]);
+  const { rows, total, page, pageSize, setPage, error, loading, refetch } = usePagedFetch(
+    (paging, s) => api.departments.list({ search, sort, order, ...paging }, s), [search, sort, order]);
 
   const onSort = (key) => {
     if (key === sort) setOrder(order === "asc" ? "desc" : "asc");
@@ -77,8 +78,8 @@ export default function Departments() {
         actions={can("departments:manage") && <Button variant="primary" icon={Plus} onClick={() => setDialog({ type: "create" })}>New department</Button>} />
       <div className="card">
         <FilterBar search={query} onSearch={setQuery} placeholder="Search name or code…" searchLabel="Search departments"
-          active={!!query} onClear={() => setQuery("")} count={data?.length} noun="department" />
-        <DataTable caption="Departments" columns={columns} rows={data} loading={loading} error={error} onRetry={refetch}
+          active={!!query} onClear={() => setQuery("")} count={total} noun="department" />
+        <DataTable caption="Departments" columns={columns} rows={rows} total={total} page={page} pageSize={pageSize} onPage={setPage} loading={loading} error={error} onRetry={refetch}
           sort={sort} order={order} onSort={onSort} empty={empty} />
       </div>
 

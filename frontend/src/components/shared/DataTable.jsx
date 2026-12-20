@@ -1,19 +1,17 @@
-import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "../ui";
 import { ErrorState } from "./State";
 
 /**
  * Reusable table with sortable headers, loading skeleton, error + empty states and pagination.
- * Sorting/filtering is done by the API; this component only displays the rows it is given.
+ * Sorting, filtering and paging are done by the API (see hooks/usePagedFetch): `rows` is the current page,
+ * `total` the number of matching rows across all pages.
  *
  * columns: [{ key, header, sortable?, render?(row), align? }]
  */
-export default function DataTable({ columns, rows, rowKey = "id", loading, error, onRetry, sort, order, onSort, empty, pageSize = 8, caption }) {
-  const [page, setPage] = useState(1);
-  const pages = Math.max(1, Math.ceil((rows?.length ?? 0) / pageSize));
-  useEffect(() => { if (page > pages) setPage(pages); }, [page, pages]);
-  useEffect(() => { setPage(1); }, [sort, order]);
+export default function DataTable({ columns, rows, rowKey = "id", loading, error, onRetry, sort, order, onSort, empty,
+  total, page, pageSize, onPage, caption }) {
+  const pages = Math.max(1, Math.ceil((total ?? 0) / pageSize));
 
   if (error && !rows) return <ErrorState error={error} onRetry={onRetry} />;
   if (loading && !rows) {
@@ -23,9 +21,8 @@ export default function DataTable({ columns, rows, rowKey = "id", loading, error
       </div>
     );
   }
-  if (!rows.length) return empty;
+  if (!rows.length && !total) return empty;
 
-  const visible = rows.slice((page - 1) * pageSize, page * pageSize);
   const from = (page - 1) * pageSize + 1;
 
   return (
@@ -55,7 +52,7 @@ export default function DataTable({ columns, rows, rowKey = "id", loading, error
             </tr>
           </thead>
           <tbody>
-            {visible.map((row) => (
+            {rows.map((row) => (
               <tr key={row[rowKey]}>
                 {columns.map((c) => (
                   <td key={c.key} style={{ textAlign: c.align }}>{c.render ? c.render(row) : row[c.key]}</td>
@@ -67,11 +64,11 @@ export default function DataTable({ columns, rows, rowKey = "id", loading, error
       </div>
       {pages > 1 && (
         <nav className="pager" aria-label="Pagination">
-          <span aria-live="polite">Showing {from}–{Math.min(page * pageSize, rows.length)} of {rows.length}</span>
+          <span aria-live="polite">Showing {from}–{from + rows.length - 1} of {total}</span>
           <div className="pager-btns">
-            <Button size="sm" icon={ChevronLeft} onClick={() => setPage(page - 1)} disabled={page === 1} aria-label="Previous page">Prev</Button>
+            <Button size="sm" icon={ChevronLeft} onClick={() => onPage(page - 1)} disabled={page <= 1 || loading} aria-label="Previous page">Prev</Button>
             <span>Page {page} of {pages}</span>
-            <Button size="sm" onClick={() => setPage(page + 1)} disabled={page === pages} aria-label="Next page">Next<ChevronRight size={16} aria-hidden="true" /></Button>
+            <Button size="sm" onClick={() => onPage(page + 1)} disabled={page >= pages || loading} aria-label="Next page">Next<ChevronRight size={16} aria-hidden="true" /></Button>
           </div>
         </nav>
       )}
