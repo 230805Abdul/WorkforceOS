@@ -12,9 +12,10 @@ from app.validation import SearchQuery
 from app.errors import ApiError
 from app.ids import parse_id, parse_id_loose, public_id
 from app.models import Application, Candidate, Department, Employee, utcnow
-from app.schemas import EmployeeCreate, EmployeeIn, EmployeeOut, EmploymentStatus
-from app.services import (employee_dict, employee_out, employees_query, field_error, get_employee_or_404, like,
-                          log_activity, next_employee_code, order_by, resolve_department)
+from app.schemas import EmployeeCreate, EmployeeIn, EmployeeOut, EmploymentStatus, Page
+from app.services import (PageParams, employee_dict, employee_out, employees_query, empty_result, field_error,
+                          get_employee_or_404, like, log_activity, next_employee_code, order_by, paginate,
+                          resolve_department)
 
 router = APIRouter(prefix="/employees", tags=["employees"])
 
@@ -58,13 +59,14 @@ def _link_candidate(db: Session, public_id: str) -> int:
     return candidate.id
 
 
-@router.get("", response_model=list[EmployeeOut], dependencies=[Depends(require("employees:read"))])
+@router.get("", response_model=list[EmployeeOut] | Page[EmployeeOut], dependencies=[Depends(require("employees:read"))])
 def list_employees(
     search: SearchQuery = None,
     employment_status: EmploymentStatus | None = None,
     department_id: str | None = None,
     sort: SortKey = "name",
     order: Literal["asc", "desc"] = "asc",
+    paging: PageParams = Depends(),
     db: Session = Depends(get_db),
 ):
     stmt = employees_query()
@@ -80,7 +82,7 @@ def list_employees(
         stmt = stmt.where(Employee.employment_status == employment_status.value)
     if department_id:
         if (pk := parse_id("department", department_id)) is None:
-            return []
+            return empty_result(paging)
         stmt = stmt.where(Employee.department_id == pk)
 
     sort_columns = {
@@ -89,7 +91,7 @@ def list_employees(
         "employment_status": [Employee.employment_status], "joining_date": [Employee.joining_date],
     }
     stmt = stmt.order_by(*order_by(sort_columns[sort], order, Employee.id))
-    return [employee_dict(e) for e in db.execute(stmt).scalars().all()]
+    return paginate(db, stmt, paging, employee_dict, scalars=True)
 
 
 @router.get("/next-code", dependencies=[Depends(require("employees:create"))])

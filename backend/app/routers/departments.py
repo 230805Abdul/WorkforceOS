@@ -11,9 +11,9 @@ from app.validation import SearchQuery
 from app.errors import ApiError
 from app.ids import parse_id_loose, public_id
 from app.models import Department, Employee, Job, utcnow
-from app.schemas import DepartmentIn, DepartmentOut
-from app.services import (department_dict, department_out, departments_with_counts, get_department_or_404, like,
-                          log_activity, order_by)
+from app.schemas import DepartmentIn, DepartmentOut, Page
+from app.services import (PageParams, department_dict, department_out, departments_with_counts, get_department_or_404,
+                          like, log_activity, order_by, paginate)
 
 router = APIRouter(prefix="/departments", tags=["departments"])
 
@@ -36,11 +36,12 @@ def _ensure_unique(db: Session, payload: DepartmentIn, ignore_pk: int | None = N
         raise ApiError(409, "Please fix the highlighted fields.", errors)
 
 
-@router.get("", response_model=list[DepartmentOut], dependencies=[Depends(require("departments:read"))])
+@router.get("", response_model=list[DepartmentOut] | Page[DepartmentOut], dependencies=[Depends(require("departments:read"))])
 def list_departments(
     search: SearchQuery = None,
     sort: SortKey = "name",
     order: Literal["asc", "desc"] = "asc",
+    paging: PageParams = Depends(),
     db: Session = Depends(get_db),
 ):
     stmt, employees_count, jobs_count = departments_with_counts()
@@ -53,7 +54,7 @@ def list_departments(
     sort_columns = {"name": [func.lower(Department.name)], "code": [Department.code], "employees_count": [employees_count],
                     "jobs_count": [jobs_count], "created_at": [Department.created_at]}
     stmt = stmt.order_by(*order_by(sort_columns[sort], order, Department.id))
-    return [department_dict(*row) for row in db.execute(stmt).all()]
+    return paginate(db, stmt, paging, department_dict)
 
 
 @router.get("/{department_id}", response_model=DepartmentOut, dependencies=[Depends(require("departments:read"))])

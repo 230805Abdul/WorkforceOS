@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pencil, Plus, Trash2, Users } from "lucide-react";
 import { api } from "../services/api";
-import { useFetch } from "../hooks/useFetch";
+import { usePagedFetch } from "../hooks/usePagedFetch";
 import { useDebounce } from "../hooks/useDebounce";
 import { useMeta } from "../lib/MetaContext";
 import PageHeader from "../components/shared/PageHeader";
@@ -28,8 +28,8 @@ export default function Candidates() {
   const [detailKey, setDetailKey] = useState(0);
   const search = useDebounce(f.search);
 
-  const { data, error, loading, refetch } = useFetch(
-    (s) => api.candidates.list({ search, source: f.source, sort, order }, s),
+  const { rows, total, page, pageSize, setPage, error, loading, refetch } = usePagedFetch(
+    (paging, s) => api.candidates.list({ search, source: f.source, sort, order, ...paging }, s),
     [search, f.source, sort, order]
   );
 
@@ -82,13 +82,13 @@ export default function Candidates() {
       <PageHeader title="Candidates" description="Everyone in your talent pool, and the roles they have applied for." actions={can("candidates:manage") && <Button variant="primary" icon={Plus} onClick={() => setDialog({ type: "create" })}>Add candidate</Button>} />
       <div className="card">
         <FilterBar search={f.search} onSearch={(v) => setF({ ...f, search: v })} placeholder="Search name, email, ID…" searchLabel="Search candidates"
-          active={!!filtersActive} onClear={() => setF({ search: "", source: "" })} count={data?.length} noun="candidate">
+          active={!!filtersActive} onClear={() => setF({ search: "", source: "" })} count={total} noun="candidate">
           <select className="select" aria-label="Filter by source" value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })}>
             <option value="">All sources</option>
             {meta.candidate_sources.map((s) => <option key={s} value={s}>{SOURCE_LABELS[s]}</option>)}
           </select>
         </FilterBar>
-        <DataTable caption="Candidates" columns={columns} rows={data} loading={loading} error={error} onRetry={refetch} sort={sort} order={order} onSort={onSort} empty={empty} />
+        <DataTable caption="Candidates" columns={columns} rows={rows} total={total} page={page} pageSize={pageSize} onPage={setPage} loading={loading} error={error} onRetry={refetch} sort={sort} order={order} onSort={onSort} empty={empty} />
       </div>
 
       {(dialog?.type === "create" || dialog?.type === "edit") && (

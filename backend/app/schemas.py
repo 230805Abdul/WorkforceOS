@@ -1,11 +1,21 @@
 """Pydantic models = request validation + response shapes. (Database tables live in models.py.)"""
 from datetime import date, datetime, timedelta
 from enum import Enum
-from typing import Annotated
+from typing import Annotated, Generic, TypeVar
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
 
 from app.validation import STRICT, text
+
+T = TypeVar("T")
+
+
+class Page(BaseModel, Generic[T]):
+    """One page of a list. Returned instead of a plain list when the request has a `page` parameter."""
+    items: list[T]
+    total: int      # matching rows across ALL pages (after search and filters)
+    page: int       # 1-based
+    page_size: int
 
 
 class JobStatus(str, Enum):

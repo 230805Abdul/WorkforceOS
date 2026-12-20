@@ -12,9 +12,9 @@ from app.validation import SearchQuery
 from app.errors import ApiError
 from app.ids import parse_id_loose, public_id
 from app.models import Application, Candidate
-from app.schemas import CandidateDetail, CandidateIn, CandidateOut, CandidateSource
-from app.services import (applications_query, application_dict, candidate_dict, candidate_out,
-                          candidates_with_counts, get_candidate_or_404, like, log_activity)
+from app.schemas import CandidateDetail, CandidateIn, CandidateOut, CandidateSource, Page
+from app.services import (PageParams, applications_query, application_dict, candidate_dict, candidate_out,
+                          candidates_with_counts, get_candidate_or_404, like, log_activity, paginate)
 
 router = APIRouter(prefix="/candidates", tags=["candidates"])
 
@@ -39,12 +39,13 @@ def _commit(db: Session) -> None:
         raise EMAIL_TAKEN
 
 
-@router.get("", response_model=list[CandidateOut], dependencies=[Depends(require("candidates:read"))])
+@router.get("", response_model=list[CandidateOut] | Page[CandidateOut], dependencies=[Depends(require("candidates:read"))])
 def list_candidates(
     search: SearchQuery = None,
     source: CandidateSource | None = None,
     sort: SortKey = "created_at",
     order: Literal["asc", "desc"] = "desc",
+    paging: PageParams = Depends(),
     db: Session = Depends(get_db),
 ):
     stmt, applications_count = candidates_with_counts()
@@ -63,7 +64,7 @@ def list_candidates(
     }
     column = sort_columns[sort]
     stmt = stmt.order_by(column.desc() if order == "desc" else column.asc(), Candidate.id.desc() if order == "desc" else Candidate.id.asc())
-    return [candidate_dict(*row) for row in db.execute(stmt).all()]
+    return paginate(db, stmt, paging, candidate_dict)
 
 
 @router.get("/{candidate_id}", response_model=CandidateDetail, dependencies=[Depends(require("candidates:read"))])

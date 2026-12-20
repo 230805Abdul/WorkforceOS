@@ -11,9 +11,9 @@ from app.validation import SearchQuery
 from app.errors import ApiError
 from app.ids import parse_id, parse_id_loose, public_id
 from app.models import Department, Job, utcnow
-from app.schemas import JobIn, JobOut, JobStatus
-from app.services import (get_job_or_404, hired_count, job_dict, job_out, jobs_with_counts, like, log_activity,
-                          order_by, resolve_department)
+from app.schemas import JobIn, JobOut, JobStatus, Page
+from app.services import (PageParams, empty_result, get_job_or_404, hired_count, job_dict, job_out, jobs_with_counts,
+                          like, log_activity, order_by, paginate, resolve_department)
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
@@ -27,13 +27,14 @@ def _values(db: Session, payload: JobIn) -> dict:
     return values
 
 
-@router.get("", response_model=list[JobOut], dependencies=[Depends(require("jobs:read"))])
+@router.get("", response_model=list[JobOut] | Page[JobOut], dependencies=[Depends(require("jobs:read"))])
 def list_jobs(
     search: SearchQuery = None,
     status: JobStatus | None = None,
     department_id: str | None = None,
     sort: SortKey = "created_at",
     order: Literal["asc", "desc"] = "desc",
+    paging: PageParams = Depends(),
     db: Session = Depends(get_db),
 ):
     stmt, applications_count = jobs_with_counts()
@@ -47,7 +48,7 @@ def list_jobs(
         stmt = stmt.where(Job.status == status.value)
     if department_id:
         if (pk := parse_id("department", department_id)) is None:
-            return []
+            return empty_result(paging)
         stmt = stmt.where(Job.department_id == pk)
 
     sort_columns = {
@@ -55,7 +56,7 @@ def list_jobs(
         "openings": [Job.openings], "applications_count": [applications_count], "created_at": [Job.created_at],
     }
     stmt = stmt.order_by(*order_by(sort_columns[sort], order, Job.id))
-    return [job_dict(*row) for row in db.execute(stmt).all()]
+    return paginate(db, stmt, paging, job_dict)
 
 
 @router.get("/{job_id}", response_model=JobOut, dependencies=[Depends(require("jobs:read"))])

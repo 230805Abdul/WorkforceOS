@@ -1,6 +1,9 @@
 """Query helpers and response builders shared by the routers."""
 import re
+from dataclasses import dataclass
+from typing import Annotated, Callable
 
+from fastapi import Query
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session, contains_eager
 
@@ -15,6 +18,36 @@ def like(column, text: str):
     """Case-insensitive 'contains' that treats % and _ in the user's text literally."""
     escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     return column.ilike(f"%{escaped}%", escape="\\")
+
+
+MAX_PAGE_SIZE = 100
+
+
+@dataclass
+class PageParams:
+    """`?page=N&page_size=M` on a list endpoint. Without `page` the endpoint returns the whole list as before (used by
+    dropdowns and the pipeline board); with it, one page plus the total count (used by the tables)."""
+    page: Annotated[int | None, Query(ge=1, le=1_000_000)] = None
+    page_size: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 25
+
+
+def paginate(db: Session, stmt, params: PageParams, to_dict: Callable, *, scalars: bool = False):
+    """Run an ordered SELECT either whole (a list) or one page of it (a Page dict with the total).
+
+    `to_dict` turns one result into the response dict: it gets the entity when `scalars`, else the row's columns."""
+    def fetch(s):
+        return [to_dict(x) for x in db.scalars(s).all()] if scalars else [to_dict(*row) for row in db.execute(s).all()]
+
+    if params.page is None:
+        return fetch(stmt)
+    total = db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery()))
+    items = fetch(stmt.limit(params.page_size).offset((params.page - 1) * params.page_size))
+    return {"items": items, "total": total, "page": params.page, "page_size": params.page_size}
+
+
+def empty_result(params: PageParams):
+    """What a list endpoint returns when a filter can't match anything (e.g. a malformed id)."""
+    return [] if params.page is None else {"items": [], "total": 0, "page": params.page, "page_size": params.page_size}
 
 
 def log_activity(db: Session, kind: str, message: str) -> None:

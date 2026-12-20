@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pencil, Plus, Trash2, UserRound } from "lucide-react";
 import { api } from "../services/api";
-import { useFetch } from "../hooks/useFetch";
+import { usePagedFetch } from "../hooks/usePagedFetch";
 import { useDebounce } from "../hooks/useDebounce";
 import { useDepartments } from "../hooks/useDepartments";
 import { useMeta } from "../lib/MetaContext";
@@ -33,8 +33,8 @@ export default function Employees() {
   const [dialog, setDialog] = useState(null); // { type: 'create'|'edit'|'view'|'delete', employee? }
   const search = useDebounce(f.search);
 
-  const { data, error, loading, refetch } = useFetch(
-    (s) => api.employees.list({ search, employment_status: f.employment_status, department_id: f.department_id, sort, order }, s),
+  const { rows, total, page, pageSize, setPage, error, loading, refetch } = usePagedFetch(
+    (paging, s) => api.employees.list({ search, employment_status: f.employment_status, department_id: f.department_id, sort, order, ...paging }, s),
     [search, f.employment_status, f.department_id, sort, order]
   );
 
@@ -94,7 +94,7 @@ export default function Employees() {
         actions={can("employees:create") && <Button variant="primary" icon={Plus} onClick={() => setDialog({ type: "create" })}>Add employee</Button>} />
       <div className="card">
         <FilterBar search={f.search} onSearch={(v) => setF({ ...f, search: v })} placeholder="Search name, email, code, title…"
-          searchLabel="Search employees" active={!!filtersActive} onClear={() => setF(NO_FILTERS)} count={data?.length} noun="employee">
+          searchLabel="Search employees" active={!!filtersActive} onClear={() => setF(NO_FILTERS)} count={total} noun="employee">
           <select className="select" aria-label="Filter by status" value={f.employment_status} onChange={(e) => setF({ ...f, employment_status: e.target.value })}>
             <option value="">All statuses</option>
             {meta.employment_statuses.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
@@ -102,7 +102,7 @@ export default function Employees() {
           <DepartmentSelect departments={departments} aria-label="Filter by department" placeholder="All departments"
             value={f.department_id} onChange={(e) => setF({ ...f, department_id: e.target.value })} />
         </FilterBar>
-        <DataTable caption="Employees" columns={columns} rows={data} loading={loading} error={error} onRetry={refetch}
+        <DataTable caption="Employees" columns={columns} rows={rows} total={total} page={page} pageSize={pageSize} onPage={setPage} loading={loading} error={error} onRetry={refetch}
           sort={sort} order={order} onSort={onSort} empty={empty} />
       </div>
 
