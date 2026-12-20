@@ -5,12 +5,8 @@ import AuthLayout from "../../components/auth/AuthLayout";
 import PasswordInput from "../../components/auth/PasswordInput";
 import { Button, FormAlert, FormField } from "../../components/ui";
 import { useAuth } from "../../auth/AuthContext";
+import { safeNext } from "../../auth/guards";
 import { useSubmit } from "../../hooks/useSubmit";
-
-/** Only allow redirects to our own pages (never to another site: "open redirect"). */
-export function safeNext(next) {
-  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/";
-}
 
 export default function Login() {
   const { login, notice, config, clearNotice } = useAuth();

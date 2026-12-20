@@ -20,4 +20,10 @@ export default defineConfig({
   // `npm run build && npm run preview` serves the production build with the PRODUCTION headers (strict CSP).
   preview: { port: 4173, proxy: apiProxy, headers: productionHeaders },
   build: { sourcemap: false }, // don't publish the original source code
+  // `npm test`: component and unit tests in a simulated browser (jsdom). End-to-end tests live in e2e/ (Playwright).
+  test: {
+    environment: "jsdom",
+    setupFiles: ["./src/test/setup.js"],
+    include: ["src/**/*.test.{js,jsx}"],
+  },
 });

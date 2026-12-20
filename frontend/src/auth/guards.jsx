@@ -1,4 +1,4 @@
-import { Navigate, useLocation } from "react-router-dom";
+import { Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { ShieldAlert } from "lucide-react";
 import { useAuth } from "./AuthContext";
 import { Spinner } from "../components/ui";
@@ -20,11 +20,18 @@ export function RequireAuth({ children }) {
   return children;
 }
 
-/** Pages for signed-OUT visitors only (login, register). Already signed in -> into the app. */
+/** Only allow redirects to our own pages (never to another site: "open redirect"). */
+export function safeNext(next) {
+  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/";
+}
+
+/** Pages for signed-OUT visitors only (login, register). Already signed in -> into the app: to the page in `?next=`
+ * if there is one. Signing in lands here too, so this is what takes you back to the page you first asked for. */
 export function PublicOnly({ children }) {
   const { status } = useAuth();
+  const [params] = useSearchParams();
   if (status === "loading") return <FullPageSpinner />;
-  if (status === "authenticated") return <Navigate to="/" replace />;
+  if (status === "authenticated") return <Navigate to={safeNext(params.get("next"))} replace />;
   return children;
 }
 

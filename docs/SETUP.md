@@ -251,6 +251,26 @@ sudo -u postgres psql -c "CREATE DATABASE workforceos_test OWNER workforceos;"
 TEST_DATABASE_URL=postgresql+psycopg://workforceos:YOUR_PASSWORD@localhost:5432/workforceos_test pytest
 ```
 
+Frontend unit and component tests (Vitest and Testing Library, in a simulated browser; nothing else needs to run):
+
+```bash
+cd ~/WorkforceOS/frontend && npm test
+```
+
+Use `npm run test:watch` while you work: it re-runs the affected tests on every save.
+
+End-to-end tests (Playwright) drive a real browser through the running app. They need the backend running with the
+demo accounts from step 5 (`python -m app.seed --demo-users`); they start the frontend themselves, or use the one
+that's already running. Download the browser once, then run them:
+
+```bash
+cd ~/WorkforceOS/frontend
+npx playwright install --with-deps chromium
+npm run test:e2e
+```
+
+The tests sign in and look around; they don't change employees, jobs or any other business data.
+
 Security scanners (bandit, pip-audit, npm audit, and trivy if installed):
 
 ```bash
@@ -258,8 +278,8 @@ pip install -r requirements-security.txt
 cd ~/WorkforceOS && ./scripts/security_scan.sh
 ```
 
-GitHub runs the tests, the frontend build and the security scanners on every push and pull request
-(`.github/workflows/ci.yml`).
+GitHub runs all of these (backend, frontend and end-to-end tests, the frontend build and the security scanners) on
+every push and pull request (`.github/workflows/ci.yml`).
 
 ## 10. Troubleshooting
 
