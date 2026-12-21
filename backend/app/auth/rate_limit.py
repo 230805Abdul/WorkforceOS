@@ -7,8 +7,8 @@ Because attempts are stored in PostgreSQL, the limits survive restarts and apply
   register  10 attempts per IP address per hour
   reset     10 failed attempts per IP address per 15 minutes
 
-Limitation (until Phase 5 adds a trusted reverse proxy): behind the Vite dev proxy every request seems to come from
-127.0.0.1, so the per-IP limits act as one shared limit. The per-e-mail login limit is unaffected.
+In local development, behind the Vite dev proxy, every request seems to come from 127.0.0.1, so the per-IP limits act
+as one shared limit. In production the real address comes from the trusted proxy (see auth/sessions.py, client_ip).
 """
 from datetime import timedelta
 

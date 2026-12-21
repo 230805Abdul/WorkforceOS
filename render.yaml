@@ -1,0 +1,27 @@
+# Render Blueprint: New > Blueprint > pick this repository. Creates one free web service from the Dockerfile.
+# Secrets (sync: false) are asked for when the Blueprint is created and never stored in this file. docs/DEPLOY.md.
+services:
+  - type: web
+    name: workforceos
+    runtime: docker
+    plan: free
+    branch: main
+    autoDeploy: true
+    healthCheckPath: /api/live
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: FORWARDED_ALLOW_IPS
+        value: "*"            # only Render's load balancer can reach the container
+      - key: REGISTRATION_ENABLED
+        value: "false"        # invitations only on a public site
+      - key: DATABASE_URL     # Neon, restricted app user (python -m app.setup_app_user prints it)
+        sync: false
+      - key: MIGRATION_DATABASE_URL  # Neon, database owner (used only by alembic at startup)
+        sync: false
+      - key: AUDIT_HMAC_KEY   # python -c "import secrets; print(secrets.token_hex(32))"
+        sync: false
+      - key: FRONTEND_ORIGINS # https://<your-service>.onrender.com
+        sync: false
+      - key: PUBLIC_APP_URL   # same as FRONTEND_ORIGINS
+        sync: false

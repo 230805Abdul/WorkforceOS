@@ -23,8 +23,9 @@ TOUCH_EVERY = timedelta(seconds=60)  # don't write to the database on every sing
 
 
 def client_ip(request: Request) -> str | None:
-    # Behind the Vite dev proxy this is always 127.0.0.1. Trusting X-Forwarded-For safely needs a known reverse
-    # proxy, which arrives with Docker/cloud (Phase 5/6); until then we deliberately don't read that header.
+    # uvicorn fills this in. It takes the address from X-Forwarded-For only when the request comes from a trusted proxy
+    # (--forwarded-allow-ips, scripts/start.sh), e.g. Render's load balancer; otherwise it's the connecting address.
+    # In local development, behind the Vite dev proxy, it's always 127.0.0.1.
     return request.client.host if request.client else None
 
 
