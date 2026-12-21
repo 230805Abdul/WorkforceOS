@@ -1,5 +1,5 @@
 -- Least-privilege access for the RUNNING application (psql variables: db, owner, app).
--- Run by scripts/setup_least_privilege.sh as the PostgreSQL superuser. Safe to run again (e.g. after new migrations).
+-- Run by scripts/setup_least_privilege.sh (local PostgreSQL) or `python -m app.setup_app_user` (hosted, e.g. Neon). Safe to run again (e.g. after new migrations).
 --
 -- The owner (used only by `alembic`) keeps full control. The app user can read and change rows, but can't:
 --   create, alter or drop tables;   change or delete audit records;   change the permission catalogue or migration state.

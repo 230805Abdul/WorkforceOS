@@ -7,7 +7,7 @@ from sqlalchemy import inspect, select
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.auth.permissions import PERMISSIONS
-from app.config import (AUDIT_KEY_IS_DEVELOPMENT_DEFAULT, DATABASE_URL, ENABLE_DEMO_RESET, MIGRATION_DATABASE_URL, EXPOSE_API_DOCS, FRONTEND_ORIGINS, MAX_REQUEST_BODY_BYTES, RATE_LIMIT_AUTH,
+from app.config import (AUDIT_KEY_IS_DEVELOPMENT_DEFAULT, DATABASE_URL, ENABLE_DEMO_RESET, MIGRATION_DATABASE_URL, EXPOSE_API_DOCS, FRONTEND_DIST, FRONTEND_ORIGINS, MAX_REQUEST_BODY_BYTES, RATE_LIMIT_AUTH,
                         RATE_LIMIT_ENABLED, RATE_LIMIT_PER_IP, RATE_LIMIT_READ, RATE_LIMIT_SENSITIVE, RATE_LIMIT_WRITE)
 from app.db import SessionLocal, describe_url, engine
 from app.errors import register_error_handlers
@@ -58,7 +58,7 @@ DEFAULT_LIMITS = RateLimits(read=RATE_LIMIT_READ, write=RATE_LIMIT_WRITE, auth=R
 
 
 def create_app(enable_demo_reset: bool = ENABLE_DEMO_RESET, rate_limits: RateLimits | None = DEFAULT_LIMITS
-               if RATE_LIMIT_ENABLED else None) -> FastAPI:
+               if RATE_LIMIT_ENABLED else None, frontend_dist: str = FRONTEND_DIST) -> FastAPI:
     setup_logging()
     app = FastAPI(
         title="WorkforceOS API",
@@ -96,6 +96,10 @@ def create_app(enable_demo_reset: bool = ENABLE_DEMO_RESET, rate_limits: RateLim
         from app.routers import demo  # imported lazily: sample-data code stays out of the app unless asked for
 
         app.include_router(demo.router, prefix="/api")
+    if frontend_dist:
+        from app.frontend import mount_frontend
+
+        mount_frontend(app, frontend_dist)  # last: its catch-all route must not shadow the API
     return app
 
 

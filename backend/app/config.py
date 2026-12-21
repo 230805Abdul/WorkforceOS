@@ -23,7 +23,16 @@ def _flag(name: str, default: str) -> bool:
 APP_ENV = os.getenv("APP_ENV", "development").strip().lower()  # "development" or "production"
 IS_PRODUCTION = APP_ENV == "production"
 
-DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+def postgres_url(url: str) -> str:
+    """Hosting providers (Neon, Render, Heroku...) hand out postgres:// or postgresql:// URLs; SQLAlchemy needs the
+    driver named: postgresql+psycopg://. Other URLs are returned unchanged."""
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
+DATABASE_URL = postgres_url(os.getenv("DATABASE_URL", "").strip())
 if not DATABASE_URL:
     raise ConfigError(
         "DATABASE_URL is not set.\n"
@@ -77,7 +86,7 @@ if IS_PRODUCTION and PASSWORD_HASH_PROFILE != "standard":  # nosec B105 # hash-p
 # ---------------------------------------------------------------- Phase 4: security hardening (see docs/SECURITY.md)
 # Migrations (alembic) connect as the database OWNER; the running app can use a separate, less privileged user.
 # Without MIGRATION_DATABASE_URL both use DATABASE_URL (fine for development, refused in production).
-MIGRATION_DATABASE_URL = os.getenv("MIGRATION_DATABASE_URL", "").strip() or DATABASE_URL
+MIGRATION_DATABASE_URL = postgres_url(os.getenv("MIGRATION_DATABASE_URL", "").strip()) or DATABASE_URL
 
 # Requests: JSON bodies bigger than this are refused with 413 before they are read into memory.
 MAX_REQUEST_BODY_BYTES = _int("MAX_REQUEST_BODY_BYTES", 64 * 1024)
@@ -103,6 +112,10 @@ HSTS_MAX_AGE = _int("HSTS_MAX_AGE", 31_536_000 if IS_PRODUCTION else 0)
 
 # The interactive API docs (/docs, /redoc, /openapi.json) map out the whole attack surface: off in production.
 EXPOSE_API_DOCS = _flag("EXPOSE_API_DOCS", "false" if IS_PRODUCTION else "true")
+
+# Production: FastAPI also serves the built React app (frontend/dist) from this folder, so the site and the API share
+# one origin and the session cookie never crosses sites. Empty = API only (development, where Vite serves the frontend).
+FRONTEND_DIST = os.getenv("FRONTEND_DIST", "").strip()
 
 LOG_FORMAT = os.getenv("LOG_FORMAT", "json" if IS_PRODUCTION else "text").strip().lower()  # "json" or "text"
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").strip().upper()

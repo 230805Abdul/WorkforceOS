@@ -134,6 +134,39 @@ jobs:
           path: frontend/playwright-report/
           retention-days: 7
 
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: workforceos
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: workforceos
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U workforceos"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the production image
+        run: docker build -t workforceos .
+      - name: Start it (migrations run on start) and check the API and the frontend
+        run: |
+          docker run -d --name app --network host -e PORT=8000 -e APP_ENV=development \
+            -e DATABASE_URL=postgres://workforceos:ci-only-password@127.0.0.1:5432/workforceos workforceos
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/api/live && break; sleep 1; done
+          curl -sf http://127.0.0.1:8000/api/health
+          curl -sf http://127.0.0.1:8000/employees | grep -q '<div id="root">'
+          curl -sfI http://127.0.0.1:8000/ | grep -qi "content-security-policy: default-src 'self'"
+      - name: Show the app log
+        if: always()
+        run: docker logs app || true
+
   security-scan:
     name: Security scan
     runs-on: ubuntu-latest

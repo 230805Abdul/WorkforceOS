@@ -104,4 +104,4 @@ Open **http://127.0.0.1:5173**. The full guide is in [docs/SETUP.md](docs/SETUP.
 ## Documentation
 
 [Setup guide](docs/SETUP.md) · [Database design](docs/DATABASE.md) · [Authentication & roles](docs/AUTH.md) ·
-[Security](docs/SECURITY.md) · [Security assessment](docs/SECURITY_ASSESSMENT.md)
+[Security](docs/SECURITY.md) · [Security assessment](docs/SECURITY_ASSESSMENT.md) · [Deployment](docs/DEPLOY.md)

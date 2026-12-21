@@ -13,6 +13,13 @@ from app.schemas import VALID_TRANSITIONS, ApplicationStatus, CandidateSource, E
 router = APIRouter(tags=["system"])
 
 
+@router.get("/live")
+def live():
+    """200 while the process runs. Doesn't touch the database, so the host's frequent checks don't keep a
+    scale-to-zero database (Neon) awake. /health is the full check, including the database."""
+    return {"status": "ok"}
+
+
 @router.get("/health")
 def health(db: Session = Depends(get_db)):
     """200 only if the API AND the database are reachable."""
