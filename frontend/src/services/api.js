@@ -100,6 +100,19 @@ export const api = {
   me: {
     employee: (signal) => request("/me/employee", { signal }),
     updateEmployee: (body) => request("/me/employee", { method: "PATCH", body }),
+    leave: (params, signal) => request("/me/leave", { params, signal }),
+    requestLeave: (body) => request("/me/leave", { method: "POST", body }),
+    cancelLeave: (id) => request(`/me/leave/${id}/cancel`, { method: "POST" }),
+  },
+  leave: {
+    types: (params, signal) => request("/leave/types", { params, signal }),
+    createType: (body) => request("/leave/types", { method: "POST", body }),
+    updateType: (id, body) => request(`/leave/types/${id}`, { method: "PUT", body }),
+    removeType: (id) => request(`/leave/types/${id}`, { method: "DELETE" }),
+    requests: (params, signal) => request("/leave/requests", { params, signal }),
+    approve: (id, note) => request(`/leave/requests/${id}/approve`, { method: "POST", body: { note } }),
+    reject: (id, note) => request(`/leave/requests/${id}/reject`, { method: "POST", body: { note } }),
+    balances: (params, signal) => request("/leave/balances", { params, signal }),
   },
   users: {
     list: (params, signal) => request("/users", { params, signal }),

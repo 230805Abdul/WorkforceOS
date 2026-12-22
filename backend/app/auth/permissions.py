@@ -25,6 +25,8 @@ PERMISSIONS: dict[str, tuple[str, str]] = {
     "candidates:manage": ("Recruiting", "Create, edit and delete candidates"),
     "applications:read": ("Recruiting", "View applications and the pipeline"),
     "applications:manage": ("Recruiting", "Add applications and move them through the pipeline"),
+    "leave:read": ("Leave", "View everyone's leave requests and balances"),
+    "leave:manage": ("Leave", "Approve or reject leave requests and manage leave types"),
     "users:read": ("Administration", "View user accounts"),
     "users:manage": ("Administration", "Invite users, edit/disable accounts, create password-reset links, end sessions"),
     "roles:assign": ("Administration", "Change which roles a user has"),
@@ -32,6 +34,7 @@ PERMISSIONS: dict[str, tuple[str, str]] = {
     "system:demo_reset": ("Administration", "Reset all business data to the sample data (development only)"),
     "audit:read": ("Administration", "View the audit log and security events, and verify its integrity"),
     "profile:own": ("Self-service", "View and edit your own profile and linked employee record"),
+    "leave:request": ("Self-service", "Request and cancel your own leave and see your own balances"),
 }
 
 
@@ -44,20 +47,21 @@ class BuiltinRole:
 
 
 _RECRUITING = {"jobs:read", "jobs:manage", "candidates:read", "candidates:manage", "applications:read", "applications:manage"}
+_LEAVE_ADMIN = {"leave:request", "leave:read", "leave:manage"}
 
 BUILTIN_ROLES: list[BuiltinRole] = [
     BuiltinRole("super_admin", "Super Administrator", "Full access, including user, role and system administration.",
                 frozenset(PERMISSIONS)),
     BuiltinRole("hr_admin", "HR Administrator", "Runs HR: employees, departments and recruiting. No security administration.",
                 frozenset({"dashboard:view", "employees:read", "employees:create", "employees:update",
-                           "departments:read", "departments:manage", "profile:own"} | _RECRUITING)),
+                           "departments:read", "departments:manage", "profile:own"} | _RECRUITING | _LEAVE_ADMIN)),
     BuiltinRole("hr_manager", "HR Manager", "Reviews workforce and recruiting data and moves candidates through the pipeline.",
                 frozenset({"dashboard:view", "employees:read", "departments:read", "jobs:read", "candidates:read",
-                           "applications:read", "applications:manage", "profile:own"})),
+                           "applications:read", "applications:manage", "profile:own"} | _LEAVE_ADMIN)),
     BuiltinRole("recruiter", "Recruiter", "Manages jobs, candidates and the hiring pipeline. No access to employee records.",
-                frozenset({"dashboard:view", "departments:read", "profile:own"} | _RECRUITING)),
+                frozenset({"dashboard:view", "departments:read", "profile:own", "leave:request"} | _RECRUITING)),
     BuiltinRole("employee", "Employee", "Self-service only: own profile and own employee record.",
-                frozenset({"profile:own"})),
+                frozenset({"profile:own", "leave:request"})),
 ]
 
 DEFAULT_ROLE = "employee"          # what public registration and invitations without roles get

@@ -135,6 +135,7 @@ sample records but never your own, and keeps sample departments/jobs/candidates 
 | `0004` | `is_sample` flags; recognises the original sample jobs/candidates by title/e-mail |
 | `0005` | accounts: users, roles, permissions, sessions, reset links, auth attempts + the built-in roles and their permissions (data) |
 | `0006` | security: `audit_events` (append-only, triggers refuse UPDATE/DELETE/TRUNCATE on PostgreSQL), `audit:read` permission for Super Administrator, `sessions.reauthenticated_at` |
+| `0007` | leave: `leave_types` (with Annual 20, Sick 10 and Unpaid no-limit as defaults), `leave_requests`, and the `leave:request`, `leave:read`, `leave:manage` permissions for the built-in roles |
 
 ## Accounts and access control (Phase 3, migration `0005`)
 
@@ -174,3 +175,16 @@ dashboard feed, which "Reset demo data" clears) and is never touched by the rese
 Since Phase 4 the app can run as a **restricted database user** (`workforceos_app`: data only, append-only audit,
 read-only permission list), while migrations run as the owner via `MIGRATION_DATABASE_URL`. Every app connection has
 `statement_timeout = 15 s`. Setup, backups and restore: [SECURITY.md §8–9](SECURITY.md#8-least-privilege-database-access).
+
+## Leave management (migration `0007`)
+
+* `leave_types`: name, code, `days_per_year` (NULL = no yearly limit), paid or unpaid, active or not. A type that has
+  requests can't be deleted (ON DELETE RESTRICT): deactivate it instead.
+* `leave_requests`: one row per request, from `start_date` to `end_date` (both included). `days` is the number of
+  working days (Monday–Friday; public holidays are not modelled). Status: `pending` → `approved` / `rejected`, or
+  `cancelled` by the employee (pending, or approved and not yet started). Deleting an employee deletes their requests.
+* Rules the API adds: a request stays within one calendar year, at most 60 working days, no overlap with the same
+  employee's pending or approved leave, and approved + pending days can't exceed the yearly allowance. Nobody can
+  approve their own request. Every request and decision is written to the audit log.
+* Permissions: `leave:request` (everyone: own leave under `/api/me/leave`), `leave:read` (see everyone's requests and
+  balances), `leave:manage` (approve, reject, manage leave types). HR Administrator and HR Manager have all three.

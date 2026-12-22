@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Briefcase, Building2, ChevronsLeft, ChevronsRight, CircleUser, GitPullRequestArrow, KeyRound, LayoutDashboard, LogOut, Menu, Moon, RotateCcw, ScrollText, ShieldCheck, Sun, UserCog, UserRound, Users, Waypoints } from "lucide-react";
+import { Briefcase, Building2, CalendarCheck, CalendarDays, ChevronsLeft, ChevronsRight, CircleUser, GitPullRequestArrow, KeyRound, LayoutDashboard, LogOut, Menu, Moon, RotateCcw, ScrollText, ShieldCheck, Sun, UserCog, UserRound, Users, Waypoints } from "lucide-react";
 import { api } from "../../services/api";
 import { useTheme } from "../../hooks/useTheme";
 import { useIsMobile } from "../../hooks/useIsMobile";
@@ -19,6 +19,7 @@ const NAV = [
     items: [
       { to: "/employees", label: "Employees", icon: UserRound, perm: "employees:read" },
       { to: "/departments", label: "Departments", icon: Building2, perm: "departments:read" },
+      { to: "/leave/requests", label: "Leave requests", icon: CalendarCheck, perm: "leave:read" },
     ],
   },
   {
@@ -37,7 +38,10 @@ const NAV = [
       { to: "/admin/audit", label: "Audit log", icon: ScrollText, perm: "audit:read" },
     ],
   },
-  { heading: "You", items: [{ to: "/profile", label: "My profile", icon: CircleUser, perm: "profile:own" }] },
+  { heading: "You", items: [
+    { to: "/profile", label: "My profile", icon: CircleUser, perm: "profile:own" },
+    { to: "/leave", label: "My leave", icon: CalendarDays, perm: "leave:request", end: true },
+  ] },
 ];
 
 function ApiStatus() {
