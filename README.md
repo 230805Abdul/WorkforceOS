@@ -26,6 +26,7 @@ candidate becomes an employee in one step, without retyping anything.
 | Area | Capabilities |
 |---|---|
 | **Organization** | Departments, and an employee directory with search and filters |
+| **Leave** | Leave types with yearly allowances, employee requests, HR approval or rejection, live balances |
 | **Recruiting** | Job postings, a candidate database, and a pipeline board (applied → screening → interview → offer → hired) |
 | **Dashboard** | Headcount, open positions, pipeline status and recent activity |
 | **People & access** | Invitations, self-registration, password resets, user management, custom roles |

@@ -12,7 +12,7 @@ from app.config import (AUDIT_KEY_IS_DEVELOPMENT_DEFAULT, DATABASE_URL, ENABLE_D
 from app.db import SessionLocal, describe_url, engine
 from app.errors import register_error_handlers
 from app.observability import setup_logging
-from app.routers import (applications, audit, auth, candidates, dashboard, departments, employees, jobs, me, roles,
+from app.routers import (applications, audit, auth, candidates, dashboard, departments, employees, jobs, leave, me, roles,
                          system, users)
 from app.security.middleware import (BodyLimitMiddleware, CrossSiteMiddleware, RateLimitMiddleware, RateLimits,
                                      RequestContextMiddleware)
@@ -90,7 +90,7 @@ def create_app(enable_demo_reset: bool = ENABLE_DEMO_RESET, rate_limits: RateLim
 
     register_error_handlers(app)
     for r in (system.router, auth.router, me.router, users.router, roles.router, audit.router, dashboard.router,
-              departments.router, employees.router, jobs.router, candidates.router, applications.router):
+              departments.router, employees.router, jobs.router, candidates.router, applications.router, leave.router):
         app.include_router(r, prefix="/api")
     if enable_demo_reset:
         from app.routers import demo  # imported lazily: sample-data code stays out of the app unless asked for

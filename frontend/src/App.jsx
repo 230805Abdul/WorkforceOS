@@ -18,6 +18,8 @@ import Pipeline from "./pages/Pipeline";
 import Employees from "./pages/Employees";
 import Departments from "./pages/Departments";
 import Profile from "./pages/Profile";
+import MyLeave from "./pages/MyLeave";
+import LeaveRequests from "./pages/LeaveRequests";
 import Users from "./pages/admin/Users";
 import Roles from "./pages/admin/Roles";
 import AuditLog from "./pages/admin/AuditLog";
@@ -65,6 +67,8 @@ function AppRoutes() {
       <Route element={<RequireAuth><SignedInApp /></RequireAuth>}>
         <Route index element={<Home />} />
         <Route path="profile" element={guard("profile:own", <Profile />)} />
+        <Route path="leave" element={guard("leave:request", <MyLeave />)} />
+        <Route path="leave/requests" element={guard("leave:read", <LeaveRequests />)} />
         <Route path="employees" element={guard("employees:read", <Employees />)} />
         <Route path="departments" element={guard("departments:read", <Departments />)} />
         <Route path="jobs" element={guard("jobs:read", <Jobs />)} />

@@ -55,6 +55,13 @@ class EmploymentStatus(str, Enum):
     terminated = "terminated"
 
 
+class LeaveStatus(str, Enum):
+    pending = "pending"
+    approved = "approved"
+    rejected = "rejected"
+    cancelled = "cancelled"
+
+
 # Same rules as the original project's state machine: only forward moves, or reject.
 VALID_TRANSITIONS: dict[str, list[str]] = {
     "applied": ["screening", "rejected"],
@@ -214,3 +221,76 @@ class EmployeeOut(EmployeeIn):
     is_sample: bool
     created_at: datetime
     updated_at: datetime
+
+
+# ---------- Leave ----------
+class LeaveTypeIn(BaseModel):
+    model_config = STRICT
+
+    name: Str(2, 60)
+    code: Annotated[str, StringConstraints(strip_whitespace=True, to_upper=True, pattern=r"^[A-Za-z0-9_]{2,20}$")]
+    days_per_year: int | None = Field(default=None, ge=0, le=365)  # None: no yearly limit
+    is_paid: bool = True
+    is_active: bool = True
+
+
+class LeaveTypeOut(LeaveTypeIn):
+    model_config = ConfigDict(extra="ignore")
+
+    id: str
+    created_at: datetime
+
+
+class LeaveRequestIn(BaseModel):
+    model_config = STRICT
+
+    leave_type_id: Str(1, 40)
+    start_date: date
+    end_date: date
+    reason: Str(1, 500, multiline=True) | None = None
+
+    _blank = field_validator("reason", mode="before")(_blank_to_none)
+
+
+class LeaveDecisionIn(BaseModel):
+    model_config = STRICT
+
+    note: Str(1, 500, multiline=True) | None = None
+
+    _blank = field_validator("note", mode="before")(_blank_to_none)
+
+
+class LeaveRequestOut(BaseModel):
+    id: str
+    employee_id: str
+    employee_name: str
+    employee_code: str
+    department: str
+    leave_type_id: str
+    leave_type: str
+    start_date: date
+    end_date: date
+    days: int
+    reason: str | None
+    status: LeaveStatus
+    decided_by: str | None
+    decided_at: datetime | None
+    decision_note: str | None
+    created_at: datetime
+
+
+class LeaveBalance(BaseModel):
+    leave_type_id: str
+    leave_type: str
+    is_paid: bool
+    allowance: int | None   # None: no yearly limit
+    used: int               # approved working days this year
+    pending: int            # requested, not decided yet
+    remaining: int | None   # allowance - used - pending
+
+
+class MyLeave(BaseModel):
+    year: int
+    employee_id: str
+    balances: list[LeaveBalance]
+    requests: list[LeaveRequestOut]

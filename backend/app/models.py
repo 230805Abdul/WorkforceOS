@@ -14,7 +14,7 @@ from sqlalchemy import Boolean, CheckConstraint, Date, ForeignKey, Index, Intege
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base, UTCDateTime
-from app.schemas import ApplicationStatus, CandidateSource, EmploymentStatus, EmploymentType, JobStatus
+from app.schemas import ApplicationStatus, CandidateSource, EmploymentStatus, EmploymentType, JobStatus, LeaveStatus
 
 
 def utcnow() -> datetime:
@@ -144,6 +144,56 @@ class Employee(Base):
 
 
 Index("uq_employees_email_lower", func.lower(Employee.email), unique=True)
+
+
+class LeaveType(Base):
+    """A kind of leave (annual, sick...). `days_per_year` NULL means no yearly limit (e.g. unpaid leave).
+    Inactive types stay for history but can't be requested any more."""
+
+    __tablename__ = "leave_types"
+    __table_args__ = (CheckConstraint("days_per_year IS NULL OR days_per_year BETWEEN 0 AND 365", name="days_per_year_range"),
+                      CheckConstraint("code = upper(code)", name="code_uppercase"))
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(60))
+    code: Mapped[str] = mapped_column(String(20), unique=True)
+    days_per_year: Mapped[int | None] = mapped_column(Integer)
+    is_paid: Mapped[bool] = mapped_column(Boolean, default=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+
+Index("uq_leave_types_name_lower", func.lower(LeaveType.name), unique=True)
+
+
+class LeaveRequest(Base):
+    """One leave request by one employee. `days` = working days (Mon-Fri) between start and end, both included.
+    Deleting the employee deletes their requests; a leave type that has requests can't be deleted (deactivate it)."""
+
+    __tablename__ = "leave_requests"
+    __table_args__ = (CheckConstraint("end_date >= start_date", name="dates_ordered"),
+                      CheckConstraint("days >= 1", name="days_positive"),
+                      CheckConstraint(_one_of("status", LeaveStatus), name="status_valid"),
+                      Index("ix_leave_requests_employee_dates", "employee_id", "start_date"))
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id", ondelete="CASCADE"))
+    leave_type_id: Mapped[int] = mapped_column(ForeignKey("leave_types.id", ondelete="RESTRICT"), index=True)
+    start_date: Mapped[date] = mapped_column(Date)
+    end_date: Mapped[date] = mapped_column(Date)
+    days: Mapped[int] = mapped_column(Integer)
+    reason: Mapped[str | None] = mapped_column(String(500))
+    status: Mapped[str] = mapped_column(String(20), index=True)
+    # Who approved/rejected it. No relationship to users here: the auth package depends on this module, not the reverse.
+    decided_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    decision_note: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+    employee: Mapped[Employee] = relationship()
+    leave_type: Mapped[LeaveType] = relationship()
 
 
 class ActivityLog(Base):
