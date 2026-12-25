@@ -25,3 +25,10 @@ services:
         sync: false
       - key: PUBLIC_APP_URL   # same as FRONTEND_ORIGINS
         sync: false
+      # E-mail (optional; docs/DEPLOY.md "E-mail"). Leave EMAIL_BACKEND empty to run without e-mail.
+      - key: EMAIL_BACKEND    # resend, brevo or smtp
+        sync: false
+      - key: EMAIL_FROM       # e.g. WorkforceOS <hr@your-domain.com>
+        sync: false
+      - key: EMAIL_API_KEY    # resend / brevo
+        sync: false

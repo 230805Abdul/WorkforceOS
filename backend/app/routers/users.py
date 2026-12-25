@@ -9,7 +9,7 @@ Rules that prevent privilege escalation and lock-outs:
 from datetime import timedelta
 from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session as DbSession
 
@@ -22,6 +22,7 @@ from app.auth.schemas import (InviteOut, LinkOut, UserDetail, UserInvite, UserOu
 from app.auth.service import (active_super_admins, create_link, find_user_by_email, get_user_or_404, normalize_email,
                               resolve_employee_link, resolve_roles, user_dict, user_query)
 from app.auth.sessions import active_session_count, revoke_sessions
+from app import email as mail
 from app.config import INVITE_LINK_HOURS, RESET_LINK_MINUTES
 from app.db import get_db
 from app.validation import SearchQuery
@@ -62,8 +63,10 @@ def get_user(user_id: str, db: DbSession = Depends(get_db)):
 
 
 @router.post("", response_model=InviteOut, status_code=201)
-def invite_user(payload: UserInvite, auth: Auth = Depends(require_recent("users:manage")), db: DbSession = Depends(get_db)):
-    """Create an account WITHOUT a password and return a one-time link for the person to choose their own."""
+def invite_user(payload: UserInvite, background: BackgroundTasks, auth: Auth = Depends(require_recent("users:manage")),
+                db: DbSession = Depends(get_db)):
+    """Create an account WITHOUT a password and return a one-time link for the person to choose their own.
+    When e-mail is enabled the link is also e-mailed to them."""
     email = normalize_email(payload.email)
     if find_user_by_email(db, email) is not None:
         raise ApiError(409, "Please fix the highlighted fields.", {"email": "An account with this email already exists"})
@@ -80,6 +83,8 @@ def invite_user(payload: UserInvite, auth: Auth = Depends(require_recent("users:
     db.commit()
     record_event("user.invited", category="user", actor=auth.user, target=("user", public_id("user", user.id)),
                  metadata={"roles": [r.name for r in roles], "employee_linked": user.employee_id is not None})
+    if mail.send_later(background, mail.invitation(user.email, user.full_name, invite["url"], invite["expires_at"], auth.user.full_name)):
+        invite["emailed_to"] = user.email
     return {"user": user_dict(db, user), "invite": invite}
 
 
@@ -142,14 +147,18 @@ def set_user_roles(user_id: str, payload: UserRolesUpdate, auth: Auth = Depends(
 
 
 @router.post("/{user_id}/reset-link", response_model=LinkOut)
-def create_reset_link(user_id: str, auth: Auth = Depends(require_recent("users:manage")), db: DbSession = Depends(get_db)):
-    """A single-use, time-limited link that lets the user choose a new password. Hand it over privately."""
+def create_reset_link(user_id: str, background: BackgroundTasks, auth: Auth = Depends(require_recent("users:manage")),
+                      db: DbSession = Depends(get_db)):
+    """A single-use, time-limited link that lets the user choose a new password. Hand it over privately; when e-mail
+    is enabled it is also e-mailed to the user."""
     user = get_user_or_404(db, user_id)
     link = create_link(db, user, purpose="reset", lifetime=timedelta(minutes=RESET_LINK_MINUTES), created_by=auth.user.id)
     log_activity(db, "user", f"{auth.user.full_name} created a password-reset link for {user.full_name}")
     db.commit()
     record_event("user.reset_link_created", category="user", actor=auth.user, target=("user", public_id("user", user.id)),
                  metadata={"expires_at": link["expires_at"].isoformat()})
+    if user.status == "active" and mail.send_later(background, mail.password_reset(user.email, user.full_name, link["url"], link["expires_at"])):
+        link["emailed_to"] = user.email
     return link
 
 

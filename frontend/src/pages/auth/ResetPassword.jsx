@@ -9,7 +9,7 @@ import { useAuth } from "../../auth/AuthContext";
 import { useSubmit } from "../../hooks/useSubmit";
 import { api } from "../../services/api";
 
-/** Opened from a reset/invitation link an administrator handed out: /reset-password?token=... */
+/** Opened from a reset/invitation link (e-mailed, or handed out by an administrator): /reset-password?token=... */
 export default function ResetPassword() {
   const { config, status } = useAuth();
   // Read the secret token once, then remove it from the address bar (history, screenshots, shoulder-surfing).
@@ -28,7 +28,7 @@ export default function ResetPassword() {
   if (!token) {
     return (
       <AuthLayout title="Reset link missing" footer={<Link to="/login">Back to sign in</Link>}>
-        <p>Open the full link you received from your administrator. It contains a one-time code.</p>
+        <p>Open the full link from your e-mail or your administrator. It contains a one-time code.</p>
       </AuthLayout>
     );
   }

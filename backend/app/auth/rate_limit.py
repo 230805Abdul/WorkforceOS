@@ -23,6 +23,7 @@ LIMITS = {  # kind: (window, max per e-mail, max per IP, count only failures?)
     "login": (timedelta(minutes=15), 5, 30, True),
     "register": (timedelta(hours=1), None, 10, False),
     "reset": (timedelta(minutes=15), None, 10, True),
+    "forgot": (timedelta(hours=1), 3, 10, False),  # "Forgot password?" e-mails: at most 3 an hour per address
 }
 
 

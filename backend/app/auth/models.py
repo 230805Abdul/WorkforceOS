@@ -121,7 +121,7 @@ class AuthAttempt(Base):
     """Every sign-in / registration / reset attempt, so the rate limiter works across restarts and processes."""
 
     __tablename__ = "auth_attempts"
-    __table_args__ = (CheckConstraint("kind IN ('login', 'register', 'reset')", name="kind_valid"),)
+    __table_args__ = (CheckConstraint("kind IN ('login', 'register', 'reset', 'forgot')", name="kind_valid"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     kind: Mapped[str] = mapped_column(String(10))

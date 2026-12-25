@@ -124,7 +124,7 @@ class RateLimits:
     per_ip: str
 
 
-AUTH_PATHS = {"/api/auth/login", "/api/auth/register", "/api/auth/reset-password", "/api/auth/reauthenticate",
+AUTH_PATHS = {"/api/auth/login", "/api/auth/register", "/api/auth/reset-password", "/api/auth/forgot-password", "/api/auth/reauthenticate",
               "/api/auth/change-password"}
 _SENSITIVE = [re.compile(p) for p in (
     r"^/api/users$", r"^/api/users/[^/]+/(reset-link|revoke-sessions|roles|status)$", r"^/api/roles(/[^/]+)?$",

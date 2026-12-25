@@ -11,6 +11,7 @@ import { PublicOnly, RequireAuth, RequirePermission } from "./auth/guards";
 import Login from "./pages/auth/Login";
 import Register from "./pages/auth/Register";
 import ResetPassword from "./pages/auth/ResetPassword";
+import ForgotPassword from "./pages/auth/ForgotPassword";
 import Dashboard from "./pages/Dashboard";
 import Jobs from "./pages/Jobs";
 import Candidates from "./pages/Candidates";
@@ -64,6 +65,7 @@ function AppRoutes() {
       <Route path="/login" element={<PublicOnly><Login /></PublicOnly>} />
       <Route path="/register" element={<PublicOnly><Register /></PublicOnly>} />
       <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/forgot-password" element={<PublicOnly><ForgotPassword /></PublicOnly>} />
       <Route element={<RequireAuth><SignedInApp /></RequireAuth>}>
         <Route index element={<Home />} />
         <Route path="profile" element={guard("profile:own", <Profile />)} />
