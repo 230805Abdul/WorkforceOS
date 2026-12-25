@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.config import IS_PRODUCTION
 from app.db import Base, SessionLocal, describe_url
-from app.models import ActivityLog, Application, Candidate, Department, Employee, Job, LeaveRequest, utcnow
+from app.models import ActivityLog, Application, Candidate, Department, Employee, Interview, InterviewPanelist, Job, LeaveRequest, utcnow
 
 DEPARTMENTS = [
     # name, code, description
@@ -102,7 +102,7 @@ HIRED_EMPLOYEE = ("E-0013", "mei.chen@example.com", "Mei Lin", "Chen", "Account 
 
 # ---------------------------------------------------------------- reset / seed / remove
 # Business data only. User accounts, roles and sessions are NEVER touched by a reset (you'd lock yourself out).
-BUSINESS_TABLES = [ActivityLog, LeaveRequest, Application, Employee, Job, Candidate, Department]  # children before parents
+BUSINESS_TABLES = [ActivityLog, InterviewPanelist, Interview, LeaveRequest, Application, Employee, Job, Candidate, Department]  # children before parents
 
 
 def reset_tables(db: Session) -> None:

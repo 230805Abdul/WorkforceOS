@@ -14,7 +14,8 @@ from sqlalchemy import Boolean, CheckConstraint, Date, ForeignKey, Index, Intege
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base, UTCDateTime
-from app.schemas import ApplicationStatus, CandidateSource, EmploymentStatus, EmploymentType, JobStatus, LeaveStatus
+from app.schemas import (ApplicationStatus, CandidateSource, EmploymentStatus, EmploymentType, InterviewKind, InterviewStatus,
+                         JobStatus, LeaveStatus, Recommendation)
 
 
 def utcnow() -> datetime:
@@ -194,6 +195,52 @@ class LeaveRequest(Base):
 
     employee: Mapped[Employee] = relationship()
     leave_type: Mapped[LeaveType] = relationship()
+
+
+class Interview(Base):
+    """One interview for one application. Times are stored in UTC. Deleting the application deletes its interviews."""
+
+    __tablename__ = "interviews"
+    __table_args__ = (CheckConstraint("duration_minutes BETWEEN 15 AND 480", name="duration_range"),
+                      CheckConstraint(_one_of("kind", InterviewKind), name="kind_valid"),
+                      CheckConstraint(_one_of("status", InterviewStatus), name="status_valid"))
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    starts_at: Mapped[datetime] = mapped_column(UTCDateTime, index=True)
+    duration_minutes: Mapped[int] = mapped_column(Integer)
+    location: Mapped[str | None] = mapped_column(String(300))  # a room, an address or a video-call link
+    notes: Mapped[str | None] = mapped_column(String(1000))   # for the interviewers only, never sent to the candidate
+    status: Mapped[str] = mapped_column(String(20), index=True)
+    cancel_reason: Mapped[str | None] = mapped_column(String(500))
+    created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+    application: Mapped[Application] = relationship()
+    panel: Mapped[list["InterviewPanelist"]] = relationship(back_populates="interview", cascade="all, delete-orphan",
+                                                            order_by="InterviewPanelist.id")
+
+
+class InterviewPanelist(Base):
+    """One interviewer on one interview, with their feedback once they have given it."""
+
+    __tablename__ = "interview_panelists"
+    __table_args__ = (UniqueConstraint("interview_id", "user_id", name="uq_interview_panelists_interview_user"),
+                      CheckConstraint("rating IS NULL OR rating BETWEEN 1 AND 5", name="rating_range"),
+                      CheckConstraint(f"recommendation IS NULL OR {_one_of('recommendation', Recommendation)}",
+                                      name="recommendation_valid"))
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    interview_id: Mapped[int] = mapped_column(ForeignKey("interviews.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    rating: Mapped[int | None] = mapped_column(Integer)
+    recommendation: Mapped[str | None] = mapped_column(String(20))
+    feedback: Mapped[str | None] = mapped_column(Text)
+    submitted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+    interview: Mapped[Interview] = relationship(back_populates="panel")
 
 
 class ActivityLog(Base):

@@ -104,6 +104,17 @@ export const api = {
     leave: (params, signal) => request("/me/leave", { params, signal }),
     requestLeave: (body) => request("/me/leave", { method: "POST", body }),
     cancelLeave: (id) => request(`/me/leave/${id}/cancel`, { method: "POST" }),
+    interviews: (params, signal) => request("/me/interviews", { params, signal }),
+    giveFeedback: (id, body) => request(`/me/interviews/${id}/feedback`, { method: "PUT", body }),
+  },
+  interviews: {
+    list: (params, signal) => request("/interviews", { params, signal }),
+    get: (id, signal) => request(`/interviews/${id}`, { signal }),
+    interviewers: (signal) => request("/interviews/interviewers", { signal }),
+    schedule: (body) => request("/interviews", { method: "POST", body }),
+    reschedule: (id, body) => request(`/interviews/${id}`, { method: "PUT", body }),
+    cancel: (id, body) => request(`/interviews/${id}/cancel`, { method: "POST", body }),
+    complete: (id) => request(`/interviews/${id}/complete`, { method: "POST" }),
   },
   leave: {
     types: (params, signal) => request("/leave/types", { params, signal }),

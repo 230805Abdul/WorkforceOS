@@ -190,3 +190,36 @@ def leave_decided(to: str, name: str, status: str, leave_type: str, start, end, 
     return _render(to, f"Your leave request was {status}", f"Hi {_first(name)},", paragraphs,
                    button=("View my leave", f"{PUBLIC_APP_URL}/leave"))
 
+
+
+KIND_LABELS = {"phone": "phone interview", "video": "video interview", "onsite": "on-site interview",
+               "technical": "technical interview", "final": "final interview"}
+
+
+def interview_notice(to: str, name: str, event: str, *, for_candidate: bool, candidate_name: str, job_title: str, kind: str,
+                     starts_at, minutes: int, location: str | None, removed: bool = False, reason: str | None = None) -> Email:
+    """An interview was scheduled, updated or cancelled. Times are shown in UTC; the app shows them in local time."""
+    what = KIND_LABELS.get(kind, "interview")
+    when = f"{starts_at:%a %d %b %Y, %H:%M} UTC ({minutes} minutes)"
+    about = f"your {what} for the {job_title} role" if for_candidate else f"the {what} with {candidate_name} ({job_title})"
+    if event == "cancelled":
+        subject = f"Cancelled: {what} for {job_title}" if for_candidate else f"Cancelled: interview with {candidate_name}"
+        lead = (f"You've been removed from {about} on {when}." if removed
+                else f"We're sorry: {about} on {when} has been cancelled.")
+        paragraphs = [lead] + ([f"Reason: {reason}"] if reason else [])
+        if for_candidate:
+            paragraphs.append("We'll be in touch about next steps.")
+        button = None
+    else:
+        verb = "scheduled" if event == "scheduled" else "updated"
+        subject = (f"{'Interview' if event == 'scheduled' else 'Updated interview'}: {job_title}" if for_candidate
+                   else f"{'Interview' if event == 'scheduled' else 'Updated'}: {candidate_name}, {job_title}")
+        paragraphs = [f"{about[0].upper()}{about[1:]} has been {verb}.", f"When: {when}"]
+        if location:
+            paragraphs.append(f"Where: {location}")
+        if for_candidate:
+            paragraphs.append("If this time doesn't work for you, please reply to let us know.")
+            button = None
+        else:
+            button = ("Open my interviews", f"{PUBLIC_APP_URL}/me/interviews")
+    return _render(to, subject, f"Hi {_first(name)},", paragraphs, button=button)

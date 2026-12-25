@@ -301,3 +301,10 @@ a { color: var(--accent-text); }
 /* ---------- Phase 4: audit log, sign-in history ---------- */
 .audit-details { margin: 4px 0 0; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .kpi-icon.warn { background: var(--warning-bg); color: var(--warning-fg); }
+
+/* interviews */
+.checkbox-list { display: grid; gap: 6px; max-height: 180px; overflow: auto; padding: 8px; border: 1px solid var(--border); border-radius: 8px; }
+.feedback-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.feedback-list li { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+.feedback-list p { margin: 8px 0 0; }
+.feedback-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
