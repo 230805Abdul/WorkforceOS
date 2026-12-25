@@ -32,6 +32,27 @@ class EmploymentType(str, Enum):
     internship = "internship"
 
 
+class InterviewKind(str, Enum):
+    phone = "phone"
+    video = "video"
+    onsite = "onsite"
+    technical = "technical"
+    final = "final"
+
+
+class InterviewStatus(str, Enum):
+    scheduled = "scheduled"
+    completed = "completed"
+    cancelled = "cancelled"
+
+
+class Recommendation(str, Enum):
+    strong_yes = "strong_yes"
+    yes = "yes"
+    no = "no"
+    strong_no = "strong_no"
+
+
 class ApplicationStatus(str, Enum):
     applied = "applied"
     screening = "screening"
@@ -294,3 +315,82 @@ class MyLeave(BaseModel):
     employee_id: str
     balances: list[LeaveBalance]
     requests: list[LeaveRequestOut]
+
+
+# ---------- Interviews ----------
+class InterviewIn(BaseModel):
+    """Schedule (POST, with application_id) or reschedule (PUT, application_id ignored) an interview.
+    `starts_at` must include a time zone (the browser sends its local time with the offset); it is stored in UTC."""
+    model_config = STRICT
+
+    application_id: Str(1, 40) | None = None
+    kind: InterviewKind
+    starts_at: datetime
+    duration_minutes: int = Field(ge=15, le=480)
+    location: Str(1, 300) | None = None
+    notes: Str(1, 1000, multiline=True) | None = None
+    interviewer_ids: list[Str(1, 40)] = Field(min_length=1, max_length=6)
+    notify_candidate: bool = True
+
+    _blank = field_validator("location", "notes", "application_id", mode="before")(_blank_to_none)
+
+    @field_validator("starts_at")
+    @classmethod
+    def _aware(cls, v: datetime) -> datetime:
+        if v.tzinfo is None:
+            raise ValueError("Include the time zone, e.g. 2027-03-01T14:00:00+01:00")
+        return v
+
+
+class InterviewCancelIn(BaseModel):
+    model_config = STRICT
+
+    reason: Str(1, 500, multiline=True) | None = None
+    notify_candidate: bool = True
+
+    _blank = field_validator("reason", mode="before")(_blank_to_none)
+
+
+class FeedbackIn(BaseModel):
+    model_config = STRICT
+
+    rating: int = Field(ge=1, le=5)
+    recommendation: Recommendation
+    feedback: Str(1, 5000, multiline=True)
+
+
+class PanelistOut(BaseModel):
+    user_id: str
+    name: str
+    rating: int | None = None
+    recommendation: Recommendation | None = None
+    feedback: str | None = None
+    submitted_at: datetime | None = None
+
+
+class InterviewOut(BaseModel):
+    id: str
+    application_id: str
+    candidate_id: str
+    candidate_name: str
+    job_id: str
+    job_title: str
+    application_status: ApplicationStatus
+    kind: InterviewKind
+    starts_at: datetime
+    ends_at: datetime
+    duration_minutes: int
+    location: str | None
+    notes: str | None
+    status: InterviewStatus
+    cancel_reason: str | None
+    panel: list[PanelistOut]
+    feedback_count: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class InterviewerOut(BaseModel):
+    id: str
+    name: str
+    email: str

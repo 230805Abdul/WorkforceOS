@@ -97,7 +97,7 @@ refuses a change, the whole request is rolled back: nothing is half-saved.
 ## IDs
 
 Tables use plain integers (`1`, `2`, …). The API shows them with a prefix so you can tell them apart:
-`DEP-4001`, `JOB-1001`, `CAN-2001`, `APP-3001`, `EMP-5001` (prefix + offset + id). The conversion lives in `app/ids.py`.
+`DEP-4001`, `JOB-1001`, `CAN-2001`, `APP-3001`, `EMP-5001`, `INT-10001` (prefix + offset + id). The conversion lives in `app/ids.py`.
 Employee *codes* (`E-0001`) are a separate, human-chosen business identifier.
 
 ## Lists and pagination
@@ -136,6 +136,8 @@ sample records but never your own, and keeps sample departments/jobs/candidates 
 | `0005` | accounts: users, roles, permissions, sessions, reset links, auth attempts + the built-in roles and their permissions (data) |
 | `0006` | security: `audit_events` (append-only, triggers refuse UPDATE/DELETE/TRUNCATE on PostgreSQL), `audit:read` permission for Super Administrator, `sessions.reauthenticated_at` |
 | `0007` | leave: `leave_types` (with Annual 20, Sick 10 and Unpaid no-limit as defaults), `leave_requests`, and the `leave:request`, `leave:read`, `leave:manage` permissions for the built-in roles |
+| `0008` | allows the `forgot` kind in `auth_attempts` (rate limit for "Forgot password?") |
+| `0009` | interviews: `interviews`, `interview_panelists`, and the `interviews:read`, `interviews:manage`, `interviews:feedback` permissions for the built-in roles |
 
 ## Accounts and access control (Phase 3, migration `0005`)
 
@@ -188,3 +190,22 @@ read-only permission list), while migrations run as the owner via `MIGRATION_DAT
   approve their own request. Every request and decision is written to the audit log.
 * Permissions: `leave:request` (everyone: own leave under `/api/me/leave`), `leave:read` (see everyone's requests and
   balances), `leave:manage` (approve, reject, manage leave types). HR Administrator and HR Manager have all three.
+
+## Interviews (migration `0009`)
+
+* `interviews`: one interview for one application, with a type (`phone`, `video`, `onsite`, `technical`, `final`),
+  `starts_at` (UTC), `duration_minutes` (15–480), an optional place or video link, internal notes for the interviewers
+  and a status: `scheduled` → `completed` or `cancelled` (with an optional reason). Deleting the application deletes
+  its interviews.
+* `interview_panelists`: one row per interviewer (any user account), unique per interview, with that interviewer's
+  `rating` (1–5), `recommendation` (`strong_yes`, `yes`, `no`, `strong_no`), written `feedback` and `submitted_at`.
+* Rules the API adds: interviews are booked in the future (up to a year ahead), with 1–6 active interviewers, none of
+  whom may be in another scheduled interview at the same time. Scheduling one for an application that is `applied` or
+  `screening` moves it to `interview`; `offer`, `hired` and `rejected` applications can't get new interviews.
+  Feedback can be given once the interview has started (and corrected later), never on a cancelled one; an
+  interviewer who has given feedback can't be taken off the panel.
+* Privacy: an interviewer's own view (`/api/me/interviews`) hides the other interviewers' feedback, so nobody is
+  swayed; the hiring team (`interviews:read`) sees all of it. Internal notes are never e-mailed to the candidate.
+* Permissions: `interviews:feedback` (everyone: the interviews you are on, and your feedback), `interviews:read`
+  (all interviews and feedback), `interviews:manage` (schedule, reschedule, cancel, complete). HR Administrator,
+  HR Manager and Recruiter have all three.

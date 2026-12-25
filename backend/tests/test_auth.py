@@ -23,7 +23,7 @@ def test_registration_creates_restricted_account_and_signs_in(db):
     r = b.post("/api/auth/register", json=NEW)
     assert r.status_code == 201, r.text
     body = r.json()
-    assert [role["name"] for role in body["roles"]] == ["employee"] and body["permissions"] == ["leave:request", "profile:own"]
+    assert [role["name"] for role in body["roles"]] == ["employee"] and body["permissions"] == ["interviews:feedback", "leave:request", "profile:own"]
     assert "password" not in r.text.lower().replace('"has_password"', "")  # no password or hash in the response
     assert "wos_session=" in r.headers["set-cookie"]
     assert b.get("/api/auth/me").json()["email"] == "nadia@example.org"
@@ -327,7 +327,7 @@ def test_invitation_flow(client):
     assert _browser().post("/api/auth/reset-password", json={"token": token, "new_password": GOOD_NEW_PASSWORD,
                                                              "new_password_confirm": GOOD_NEW_PASSWORD}).status_code == 204
     me = sign_in("ivy@example.org", GOOD_NEW_PASSWORD).get("/api/auth/me").json()
-    assert me["has_password"] is True and me["permissions"] == ["leave:request", "profile:own"]
+    assert me["has_password"] is True and me["permissions"] == ["interviews:feedback", "leave:request", "profile:own"]
 
 
 def test_no_secret_ever_appears_in_responses(client, db):

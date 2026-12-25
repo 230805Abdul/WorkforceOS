@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Briefcase, Building2, CalendarCheck, CalendarDays, ChevronsLeft, ChevronsRight, CircleUser, GitPullRequestArrow, KeyRound, LayoutDashboard, LogOut, Menu, Moon, RotateCcw, ScrollText, ShieldCheck, Sun, UserCog, UserRound, Users, Waypoints } from "lucide-react";
+import { Briefcase, Building2, CalendarCheck, CalendarClock, CalendarDays, CalendarRange, ChevronsLeft, ChevronsRight, CircleUser, GitPullRequestArrow, KeyRound, LayoutDashboard, LogOut, Menu, Moon, RotateCcw, ScrollText, ShieldCheck, Sun, UserCog, UserRound, Users, Waypoints } from "lucide-react";
 import { api } from "../../services/api";
 import { useTheme } from "../../hooks/useTheme";
 import { useIsMobile } from "../../hooks/useIsMobile";
@@ -28,6 +28,7 @@ const NAV = [
       { to: "/jobs", label: "Jobs", icon: Briefcase, perm: "jobs:read" },
       { to: "/candidates", label: "Candidates", icon: Users, perm: "candidates:read" },
       { to: "/pipeline", label: "Pipeline", icon: GitPullRequestArrow, perm: "applications:read" },
+      { to: "/interviews", label: "Interviews", icon: CalendarRange, perm: "interviews:read" },
     ],
   },
   {
@@ -41,6 +42,7 @@ const NAV = [
   { heading: "You", items: [
     { to: "/profile", label: "My profile", icon: CircleUser, perm: "profile:own" },
     { to: "/leave", label: "My leave", icon: CalendarDays, perm: "leave:request", end: true },
+    { to: "/me/interviews", label: "My interviews", icon: CalendarClock, perm: "interviews:feedback" },
   ] },
 ];
 

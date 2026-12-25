@@ -185,7 +185,7 @@ def test_cannot_grant_permissions_you_do_not_have(client, db):
 
     limited = Role(name="user_admin", label="User admin", is_system=False, permissions=list(db.scalars(
         select(Permission).where(Permission.code.in_(["users:read", "users:manage", "roles:assign", "roles:manage",
-                                                       "profile:own", "leave:request"]))).all()))
+                                                       "profile:own", "leave:request", "interviews:feedback"]))).all()))
     db.add(limited)
     db.flush()
     db.scalar(select(User).where(User.email == USERS["recruiter"][0])).roles = [limited]

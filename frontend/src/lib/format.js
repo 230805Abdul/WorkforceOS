@@ -7,6 +7,8 @@ export const STATUS_LABELS = {
   active: "Active", on_leave: "On leave", terminated: "Terminated",
   // leave request
   pending: "Pending", approved: "Approved", cancelled: "Cancelled",
+  // interview
+  scheduled: "Scheduled", completed: "Completed",
 };
 export const TYPE_LABELS = { full_time: "Full-time", part_time: "Part-time", contract: "Contract", internship: "Internship" };
 export const SOURCE_LABELS = { careers_page: "Careers page", referral: "Referral", linkedin: "LinkedIn", agency: "Agency", other: "Other" };
@@ -16,6 +18,7 @@ export const BADGE_TONE = {
   applied: "neutral", screening: "info", interview: "accent", offer: "warning", hired: "success", rejected: "danger",
   active: "success", on_leave: "warning", terminated: "danger",
   pending: "warning", approved: "success", cancelled: "neutral",
+  scheduled: "info", completed: "success",
 };
 
 /** "2026-03-01" (a plain date from the API) -> "Mar 1, 2026" without time-zone shifting. */
