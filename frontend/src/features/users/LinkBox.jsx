@@ -23,7 +23,9 @@ export default function LinkBox({ link, label }) {
         <Button icon={copied ? Check : Copy} onClick={copy}>{copied ? "Copied" : "Copy"}</Button>
       </div>
       <div className="warning-box">Works once, until {formatDate(link.expires_at)} {new Date(link.expires_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.
-        Give it to the person privately (not in a public channel). WorkforceOS doesn't e-mail it.</div>
+        {link.emailed_to
+          ? <> We've also e-mailed it to <strong>{link.emailed_to}</strong>. If it doesn't arrive, give them this link privately.</>
+          : <> Give it to the person privately (not in a public channel). E-mail isn't set up on this server.</>}</div>
     </div>
   );
 }

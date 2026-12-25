@@ -70,6 +70,16 @@ REMEMBER_ME_DAYS = _int("REMEMBER_ME_DAYS", 30)
 REMEMBER_ME_IDLE_DAYS = _int("REMEMBER_ME_IDLE_DAYS", 7)
 MAX_SESSIONS_PER_USER = _int("MAX_SESSIONS_PER_USER", 5)  # signing in on a 6th device ends the oldest session
 RESET_LINK_MINUTES = _int("RESET_LINK_MINUTES", 60)
+
+# Outgoing e-mail (app/email.py). Production defaults to "disabled": admins copy links by hand, as before.
+EMAIL_BACKEND = (os.getenv("EMAIL_BACKEND") or ("disabled" if IS_PRODUCTION else "console")).strip().lower()
+EMAIL_FROM = os.getenv("EMAIL_FROM", "WorkforceOS <no-reply@localhost>").strip()
+EMAIL_API_KEY = os.getenv("EMAIL_API_KEY", "").strip()      # resend / brevo
+SMTP_HOST = os.getenv("SMTP_HOST", "").strip()
+SMTP_PORT = _int("SMTP_PORT", 587)
+SMTP_USERNAME = os.getenv("SMTP_USERNAME", "").strip()
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
+SMTP_SECURITY = os.getenv("SMTP_SECURITY", "starttls").strip().lower()  # starttls | ssl | none
 INVITE_LINK_HOURS = _int("INVITE_LINK_HOURS", 72)
 
 # Cookies are only sent over HTTPS when Secure is set. Local development runs on plain http, so it defaults to off
@@ -150,6 +160,9 @@ def production_problems() -> list[str]:
                         "and MIGRATION_DATABASE_URL to the owner (docs/SECURITY.md, 'Least-privilege database access')")
     if AUDIT_KEY_IS_DEVELOPMENT_DEFAULT or len(AUDIT_HMAC_KEY) < 32:
         problems.append("AUDIT_HMAC_KEY must be set to a random secret of at least 32 characters")
+    if EMAIL_BACKEND in ("console", "memory"):
+        problems.append(f"EMAIL_BACKEND={EMAIL_BACKEND} is for development only (it would write sign-in links to the log); "
+                        "use smtp, resend, brevo or disabled")
     if HSTS_MAX_AGE < 86_400:
         problems.append("HSTS_MAX_AGE must be at least 86400 (1 day) in production")
     return problems
@@ -158,6 +171,14 @@ def production_problems() -> list[str]:
 # Settings that are wrong in every environment.
 if any(o == "*" for o in FRONTEND_ORIGINS):
     raise ConfigError("FRONTEND_ORIGINS must list explicit origins; '*' is not allowed (cookies are sent with requests).")
+if EMAIL_BACKEND not in ("disabled", "console", "memory", "smtp", "resend", "brevo"):
+    raise ConfigError("EMAIL_BACKEND must be one of: disabled, console, smtp, resend, brevo.")
+if EMAIL_BACKEND == "smtp" and (not SMTP_HOST or SMTP_SECURITY not in ("starttls", "ssl", "none")):
+    raise ConfigError("EMAIL_BACKEND=smtp needs SMTP_HOST, and SMTP_SECURITY must be starttls, ssl or none.")
+if EMAIL_BACKEND in ("resend", "brevo") and not EMAIL_API_KEY:
+    raise ConfigError(f"EMAIL_BACKEND={EMAIL_BACKEND} needs EMAIL_API_KEY.")
+if EMAIL_BACKEND in ("smtp", "resend", "brevo") and "@" not in EMAIL_FROM:
+    raise ConfigError("EMAIL_FROM must be an address you may send from, e.g. 'WorkforceOS <hr@yourdomain.com>'.")
 if LOG_FORMAT not in ("json", "text"):
     raise ConfigError("LOG_FORMAT must be 'json' or 'text'.")
 if IS_PRODUCTION and (problems := production_problems()):

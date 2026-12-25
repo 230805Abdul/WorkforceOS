@@ -24,6 +24,7 @@ os.environ["REGISTRATION_ENABLED"] = "true"
 os.environ["RATE_LIMIT_ENABLED"] = "false"  # the suite makes thousands of requests a minute; tests/test_security.py
                                             # builds apps WITH limits to test them
 os.environ["LOG_LEVEL"] = "WARNING"
+os.environ["EMAIL_BACKEND"] = "memory"  # messages land in app.email.outbox
 
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402
@@ -50,6 +51,7 @@ PRODUCTION_ENV = {
     "PUBLIC_APP_URL": "https://workforceos.example.com",
     "AUDIT_HMAC_KEY": "0123456789abcdef0123456789abcdef0123456789abcdef",
     "PASSWORD_HASH_PROFILE": "standard",
+    "EMAIL_BACKEND": "disabled",
 }
 PASSWORD = "Test-Password-For-All-Roles-9"
 USERS = {  # role -> (email, full name, linked employee code)

@@ -82,6 +82,29 @@ proxy's address instead.
 
 If a setting is unsafe, the app refuses to start and the log says which one (`app/config.py`, `production_problems`).
 
+## E-mail (optional)
+
+Without e-mail the site works as before: administrators copy invitation and reset links by hand, and
+**Forgot password?** tells people to ask an administrator. With e-mail, WorkforceOS also sends:
+
+- invitations and administrator-made reset links (the link is still shown to the administrator, as a fallback);
+- **Forgot password?** links, which people request themselves from the sign-in page (3 per address per hour);
+- leave notifications: new requests to everyone who can approve leave, and the decision to the employee.
+
+Set these under **Environment** in Render (empty `EMAIL_BACKEND` means no e-mail):
+
+| Setting | Value |
+|---|---|
+| `EMAIL_BACKEND` | `resend` or `brevo` (HTTPS APIs, both have free tiers), or `smtp` |
+| `EMAIL_FROM` | the sender, e.g. `WorkforceOS <hr@your-domain.com>`, on an address or domain the provider has verified |
+| `EMAIL_API_KEY` | the provider's API key (`resend` / `brevo`) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_SECURITY` | for `smtp` only (`starttls`, `ssl` or `none`) |
+
+Some free hosts block outgoing SMTP ports, which is why the HTTPS API options exist; prefer them on Render's free
+plan. E-mails go out just after the page answers, so a slow or failing provider never breaks a request: failures
+are logged (without the message) and the link the administrator sees still works. Check your provider's free-tier
+limits and sender rules before relying on it.
+
 ## Updating
 
 Merge into `main`: GitHub runs CI, Render builds the new image, migrations run on start, and the new version goes

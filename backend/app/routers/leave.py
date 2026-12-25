@@ -10,12 +10,13 @@
 from datetime import date, timedelta
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, contains_eager
 
 from app.auth.dependencies import Auth, require, require_any
-from app.auth.models import User
+from app import email as mail
+from app.auth.models import Permission, RolePermission, User, UserRole
 from app.audit import actor_from, field_changes, record_event
 from app.db import get_db
 from app.errors import ApiError
@@ -148,6 +149,27 @@ def _own_employee(db: Session, auth: Auth, *, lock: bool = False) -> Employee:
     return employee
 
 
+# ---------- e-mail notifications ----------
+MAX_APPROVER_EMAILS = 20
+
+
+def _approvers(db: Session, exclude_employee_id: int) -> list[User]:
+    """Active accounts that may approve leave (leave:manage), except the requester's own account."""
+    return db.scalars(
+        select(User).join(UserRole, UserRole.user_id == User.id)
+        .join(RolePermission, RolePermission.role_id == UserRole.role_id)
+        .join(Permission, Permission.id == RolePermission.permission_id)
+        .where(Permission.code == "leave:manage", User.status == "active",
+               or_(User.employee_id.is_(None), User.employee_id != exclude_employee_id))
+        .distinct().order_by(User.id).limit(MAX_APPROVER_EMAILS)).all()
+
+
+def _employee_address(db: Session, employee: Employee) -> tuple[str, str]:
+    """Where to tell an employee about their leave: their account's e-mail if they have one, else the HR record's."""
+    account = db.scalar(select(User).where(User.employee_id == employee.id, User.status == "active"))
+    return (account.email, account.full_name) if account else (employee.email, f"{employee.first_name} {employee.last_name}")
+
+
 # ---------- leave types ----------
 @router.get("/leave/types", response_model=list[LeaveTypeOut], dependencies=[Depends(require_any("leave:request", "leave:read"))])
 def list_leave_types(include_inactive: bool = False, db: Session = Depends(get_db)):
@@ -231,7 +253,8 @@ def my_leave(year: int | None = Query(None, ge=2000, le=2100), auth: Auth = Depe
 
 
 @router.post("/me/leave", response_model=LeaveRequestOut, status_code=201)
-def request_leave(payload: LeaveRequestIn, auth: Auth = Depends(require("leave:request")), db: Session = Depends(get_db)):
+def request_leave(payload: LeaveRequestIn, background: BackgroundTasks, auth: Auth = Depends(require("leave:request")),
+                  db: Session = Depends(get_db)):
     employee = _own_employee(db, auth, lock=True)  # row lock: two requests at once can't both pass the balance check
     if employee.employment_status == "terminated":
         raise ApiError(403, "Leave can't be requested for a terminated employee record.")
@@ -264,6 +287,9 @@ def request_leave(payload: LeaveRequestIn, auth: Auth = Depends(require("leave:r
     record_event("leave.requested", category="employee", actor=auth.user, target=("leave_request", public_id("leave_request", r.id)),
                  metadata={"employee": public_id("employee", employee.id), "type": leave_type.code, "days": days,
                            "start": start.isoformat(), "end": end.isoformat()})
+    name = f"{employee.first_name} {employee.last_name}"
+    mail.send_later(background, *(mail.leave_requested(u.email, u.full_name, name, leave_type.name, start, end, days, payload.reason)
+                                   for u in _approvers(db, employee.id)))
     return _request_out(db, r)
 
 
@@ -329,7 +355,7 @@ def employee_balances(employee_id: str = Query(..., max_length=40), year: int | 
     return balances(db, employee.id, _year(year))
 
 
-def _decide(request_id: str, payload: LeaveDecisionIn, auth: Auth, db: Session, approve: bool) -> dict:
+def _decide(request_id: str, payload: LeaveDecisionIn, auth: Auth, db: Session, approve: bool, background: BackgroundTasks) -> dict:
     r = _get_request_or_404(db, request_id, lock=True)
     if r.status != LeaveStatus.pending.value:
         raise ApiError(409, f"This request is already {r.status}.")
@@ -347,16 +373,19 @@ def _decide(request_id: str, payload: LeaveDecisionIn, auth: Auth, db: Session, 
     db.commit()
     record_event(f"leave.{r.status}", category="employee", actor=auth.user, target=("leave_request", public_id("leave_request", r.id)),
                  metadata={"employee": public_id("employee", r.employee_id), "days": r.days})
+    to, name = _employee_address(db, e)
+    mail.send_later(background, mail.leave_decided(to, name, r.status, r.leave_type.name, r.start_date, r.end_date, r.days,
+                                                     auth.user.full_name, payload.note))
     return _request_out(db, r)
 
 
 @router.post("/leave/requests/{request_id}/approve", response_model=LeaveRequestOut)
-def approve_leave(request_id: str, payload: LeaveDecisionIn | None = None, auth: Auth = Depends(require("leave:manage")),
-                  db: Session = Depends(get_db)):
-    return _decide(request_id, payload or LeaveDecisionIn(), auth, db, approve=True)
+def approve_leave(request_id: str, background: BackgroundTasks, payload: LeaveDecisionIn | None = None,
+                  auth: Auth = Depends(require("leave:manage")), db: Session = Depends(get_db)):
+    return _decide(request_id, payload or LeaveDecisionIn(), auth, db, approve=True, background=background)
 
 
 @router.post("/leave/requests/{request_id}/reject", response_model=LeaveRequestOut)
-def reject_leave(request_id: str, payload: LeaveDecisionIn | None = None, auth: Auth = Depends(require("leave:manage")),
-                 db: Session = Depends(get_db)):
-    return _decide(request_id, payload or LeaveDecisionIn(), auth, db, approve=False)
+def reject_leave(request_id: str, background: BackgroundTasks, payload: LeaveDecisionIn | None = None,
+                  auth: Auth = Depends(require("leave:manage")), db: Session = Depends(get_db)):
+    return _decide(request_id, payload or LeaveDecisionIn(), auth, db, approve=False, background=background)

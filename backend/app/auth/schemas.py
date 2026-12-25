@@ -25,6 +25,10 @@ class RegisterIn(Strict):
     password_confirm: Secret
 
 
+class ForgotPasswordIn(Strict):
+    email: EmailStr
+
+
 class LoginIn(Strict):
     email: EmailStr
     password: Secret
@@ -124,6 +128,7 @@ class UserRolesUpdate(Strict):
 class LinkOut(BaseModel):
     url: str
     expires_at: datetime
+    emailed_to: str | None = None  # set when the link was also e-mailed to the person
 
 
 class InviteOut(BaseModel):

@@ -11,7 +11,8 @@ from app.main import app
 from tests.conftest import USERS, sign_in
 
 PUBLIC = {("GET", "/api/health"), ("GET", "/api/live"), ("GET", "/api/auth/config"), ("POST", "/api/auth/register"), ("POST", "/api/auth/login"),
-          ("POST", "/api/auth/logout"), ("POST", "/api/auth/reset-password")}
+          ("POST", "/api/auth/logout"), ("POST", "/api/auth/reset-password"),
+          ("POST", "/api/auth/forgot-password")}
 
 
 def _endpoints():

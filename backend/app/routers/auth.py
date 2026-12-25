@@ -6,7 +6,7 @@ Every security-relevant step writes an audit record (app/audit.py); passwords an
 """
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session as DbSession
 
@@ -16,12 +16,13 @@ from app.auth.dependencies import Auth, effective_permissions, get_auth, require
 from app.auth.models import PasswordResetToken, Role, User
 from app.auth.passwords import MAX_LENGTH, MIN_LENGTH, POLICY_TEXT, hash_password, needs_rehash, token_hash, verify_password
 from app.auth.permissions import DEFAULT_ROLE
-from app.auth.schemas import (ChangePasswordIn, LoginIn, MeOut, ProfileUpdate, ReauthIn, RegisterIn, ResetPasswordIn,
+from app.auth.schemas import (ChangePasswordIn, ForgotPasswordIn, LoginIn, MeOut, ProfileUpdate, ReauthIn, RegisterIn, ResetPasswordIn,
                               SignInOut)
-from app.auth.service import check_new_password, find_user_by_email, normalize_email, user_dict
+from app.auth.service import check_new_password, create_link, find_user_by_email, normalize_email, user_dict
 from app.auth.sessions import (clear_session_cookie, client_ip, create_session, end_presented_session, revoke_sessions,
                                set_session_cookie)
-from app.config import REAUTH_MINUTES, REGISTRATION_ENABLED
+from app import email as mail
+from app.config import REAUTH_MINUTES, REGISTRATION_ENABLED, RESET_LINK_MINUTES
 from app.db import get_db
 from app.errors import SESSION_COOKIE, ApiError
 from app.ids import public_id
@@ -63,7 +64,7 @@ def _start_session(db: DbSession, user: User, *, remember: bool, request: Reques
 @router.get("/config")
 def auth_config():
     """Public: what the sign-in/sign-up pages need to know."""
-    return {"registration_enabled": REGISTRATION_ENABLED, "reauth_minutes": REAUTH_MINUTES,
+    return {"registration_enabled": REGISTRATION_ENABLED, "reauth_minutes": REAUTH_MINUTES, "email_enabled": mail.enabled(),
             "password_policy": {"min_length": MIN_LENGTH, "max_length": MAX_LENGTH, "text": POLICY_TEXT}}
 
 
@@ -213,6 +214,33 @@ def logout_other_sessions(auth: Auth = Depends(require("profile:own")), db: DbSe
     return {"ended": ended}
 
 
+FORGOT_REPLY = "If an account exists for that address, we've sent it a link to choose a new password."
+
+
+@router.post("/forgot-password", status_code=202)
+def forgot_password(payload: ForgotPasswordIn, request: Request, background: BackgroundTasks, db: DbSession = Depends(get_db)):
+    """Public: e-mail a password-reset link to the address, if it belongs to an active account.
+
+    The answer is the same whether or not the account exists, so this can't be used to find out who has an account.
+    Rate-limited per address and per IP, so it can't be used to flood someone's inbox."""
+    if not mail.enabled():
+        raise ApiError(404, "Password reset by e-mail isn't available. Ask your administrator for a reset link.",
+                       code="email_disabled")
+    address, ip = normalize_email(payload.email), client_ip(request)
+    rate_limit.check(db, "forgot", email=address, ip=ip)
+    rate_limit.record(db, "forgot", email=address, ip=ip, succeeded=False)  # every request counts towards the limit
+    user = find_user_by_email(db, address)
+    if user is None or user.status != "active":
+        record_event("auth.password_reset_requested", category="auth", outcome="failure",
+                     metadata={"reason": "unknown_email" if user is None else "account_disabled"})
+        return {"detail": FORGOT_REPLY}
+    link = create_link(db, user, purpose="reset", lifetime=timedelta(minutes=RESET_LINK_MINUTES), created_by=None)
+    db.commit()
+    mail.send_later(background, mail.password_reset(user.email, user.full_name, link["url"], link["expires_at"]))
+    record_event("auth.password_reset_requested", category="auth", target=_target(user), metadata={"via": "email"})
+    return {"detail": FORGOT_REPLY}
+
+
 @router.post("/reset-password", status_code=204)
 def reset_password(payload: ResetPasswordIn, request: Request, db: DbSession = Depends(get_db)):
     """Public: set a new password with a single-use link an administrator created (reset or invitation)."""
@@ -224,7 +252,7 @@ def reset_password(payload: ResetPasswordIn, request: Request, db: DbSession = D
         rate_limit.record(db, "reset", email=None, ip=ip, succeeded=False)
         record_event("auth.password_reset", category="auth", outcome="failure",
                      metadata={"reason": "unknown_token" if row is None else "used" if row.used_at else "expired"})
-        raise ApiError(400, "This link is invalid or has expired. Ask your administrator for a new one.", code="invalid_reset_token")
+        raise ApiError(400, "This link is invalid or has expired. Request a new one, or ask your administrator.", code="invalid_reset_token")
     user = db.get(User, row.user_id)
     check_new_password(payload.new_password, payload.new_password_confirm, email=user.email, full_name=user.full_name,
                        field="new_password", confirm_field="new_password_confirm")

@@ -39,13 +39,17 @@ export default function Login() {
             <input type="checkbox" checked={form.remember} onChange={(e) => setForm({ ...form, remember: e.target.checked })} />
             Keep me signed in for 30 days
           </label>
-          <button type="button" className="link-btn subtle" aria-expanded={showHelp} onClick={() => setShowHelp(!showHelp)}>
-            Forgot password?
-          </button>
+          {config?.email_enabled ? (
+            <Link className="link-btn subtle" to="/forgot-password">Forgot password?</Link>
+          ) : (
+            <button type="button" className="link-btn subtle" aria-expanded={showHelp} onClick={() => setShowHelp(!showHelp)}>
+              Forgot password?
+            </button>
+          )}
         </div>
-        {showHelp && (
+        {showHelp && !config?.email_enabled && (
           <p className="auth-help">
-            WorkforceOS doesn't send e-mails yet. Ask an administrator to create a <strong>password-reset link</strong> for you
+            E-mail isn't set up on this server. Ask an administrator to create a <strong>password-reset link</strong> for you
             (Administration → Users). The link works once and expires after an hour.
           </p>
         )}

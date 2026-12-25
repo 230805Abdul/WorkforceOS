@@ -94,6 +94,7 @@ export const api = {
     changePassword: (body) => request("/auth/change-password", { method: "POST", body }),
     logoutOthers: () => request("/auth/logout-others", { method: "POST" }),
     resetPassword: (body) => request("/auth/reset-password", { method: "POST", body }),
+    forgotPassword: (body) => request("/auth/forgot-password", { method: "POST", body }),
     reauthenticate: (body) => request("/auth/reauthenticate", { method: "POST", body }),
     signIns: (signal) => request("/auth/me/sign-ins", { signal }),
   },
